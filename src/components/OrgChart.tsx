@@ -151,6 +151,7 @@ function ChartCard({
   focused,
   loading,
   canManageTeams,
+  ownPersonId,
   onToggle,
 }: {
   node: ChartNode;
@@ -159,9 +160,13 @@ function ChartCard({
   focused: boolean;
   loading: boolean;
   canManageTeams: boolean;
+  ownPersonId: string | null;
   onToggle: () => void;
 }) {
-  const canOpenTeam = canManageTeams && node.canUpdateSubtree;
+  const isOwnTile = Boolean(ownPersonId) && node.id === ownPersonId && node.canUpdateSubtree;
+  const canOpenTeam = (canManageTeams && node.canUpdateSubtree) || isOwnTile;
+  const teamHref = isOwnTile && !canManageTeams ? "/my-team" : `/admin/team/${node.id}`;
+  const teamLabel = isOwnTile && !canManageTeams ? "Manage my team" : `Manage team for ${node.name}`;
 
   return (
     <div
@@ -172,8 +177,9 @@ function ChartCard({
     >
       {canOpenTeam ? (
         <Link
-          href={`/admin/team/${node.id}`}
-          aria-label={`Manage team for ${node.name}`}
+          href={teamHref}
+          aria-label={teamLabel}
+          title={node.name}
           className="absolute inset-0 z-[1] rounded-lg"
         />
       ) : null}
@@ -200,10 +206,15 @@ function ChartCard({
           {loading ? "…" : node.reportCount}
         </button>
       ) : null}
-      <div className={`flex flex-col items-center ${canOpenTeam ? "pointer-events-none" : ""}`}>
+      <div className={`flex w-full min-w-0 flex-col items-center ${canOpenTeam ? "pointer-events-none" : ""}`}>
         <Avatar name={node.name} photoUrl={node.photoUrl} size={avatarSize(level)} />
-        <div className="mt-1.5 text-center">
-          <div className="text-sm font-semibold leading-tight text-[var(--foreground)]">{node.name}</div>
+        <div className="mt-1.5 w-full min-w-0 text-center">
+          <div
+            className="truncate text-sm font-semibold leading-tight text-[var(--foreground)]"
+            title={node.name}
+          >
+            {node.name}
+          </div>
           <div className="text-xs leading-tight text-[var(--muted)]">{node.titleName}</div>
         </div>
       </div>
@@ -243,6 +254,7 @@ function ChartBranch({
   chainActive,
   loadingId,
   canManageTeams,
+  ownPersonId,
   onToggle,
   onOpen,
 }: {
@@ -253,6 +265,7 @@ function ChartBranch({
   chainActive: boolean;
   loadingId: string | null;
   canManageTeams: boolean;
+  ownPersonId: string | null;
   onToggle: (node: ChartNode) => void;
   onOpen: (node: ChartNode) => void;
 }) {
@@ -275,6 +288,7 @@ function ChartBranch({
         focused={focused}
         loading={loadingId === node.id}
         canManageTeams={canManageTeams}
+        ownPersonId={ownPersonId}
         onToggle={() => onToggle(node)}
       />
       {expanded && node.children.length > 0 ? (
@@ -290,6 +304,7 @@ function ChartBranch({
                 chainActive={chainActive}
                 loadingId={loadingId}
                 canManageTeams={canManageTeams}
+                ownPersonId={ownPersonId}
                 onToggle={onToggle}
                 onOpen={onOpen}
               />
@@ -309,9 +324,11 @@ function ChartBranch({
 export function OrgChart({
   root,
   canManageTeams = false,
+  ownPersonId = null,
 }: {
   root: ChartNode;
   canManageTeams?: boolean;
+  ownPersonId?: string | null;
 }) {
   const [tree, setTree] = useState(root);
   const [expandedIds, setExpandedIds] = useState(() => new Set([root.id]));
@@ -465,6 +482,7 @@ export function OrgChart({
             chainActive={chainActive}
             loadingId={loadingId}
             canManageTeams={canManageTeams}
+            ownPersonId={ownPersonId}
             onToggle={onToggle}
             onOpen={openExclusive}
           />
