@@ -1,36 +1,26 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Org Chart
 
-## Getting Started
+A local web app for keeping one company organizational chart up to date in a distributed way.
 
-First, run the development server:
+## Run
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## First use
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create the admin account with a username and password.
+2. Add job titles and mark which titles can update a subtree.
+3. Upload the approved email list as a CSV or TXT file.
+4. Invite the root person with an email from that list and copy the invite link.
+5. The root person opens the invite, creates a username and password, and adds their team.
+6. Every person on the chart needs a unique approved email. Each added person gets an invite link. After they create a username and password, that invite link stops working. Later sign-in uses username and password.
+7. If someone forgets a password, admin can generate a password reset link from the Admin page.
 
-## Learn More
+This version does not send email. Invite and password-reset links are shown in the app so they can be copied and shared.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+SQLite data is stored in `data/orgchart.db`. Uploaded pictures are stored in `data/uploads`.
