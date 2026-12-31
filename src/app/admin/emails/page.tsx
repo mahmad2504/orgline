@@ -2,7 +2,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { EmailUploadForm } from "@/components/EmailUploadForm";
 import { Pagination } from "@/components/Pagination";
 import { requireAdmin } from "@/lib/guards";
-import { listAllowedEmails } from "@/lib/emails";
+import { countAllowedEmails, listAllowedEmails } from "@/lib/emails";
 import { parsePage, parseQuery } from "@/lib/paging";
 
 export default async function EmailsPage({
@@ -15,16 +15,27 @@ export default async function EmailsPage({
   const q = parseQuery(params.q);
   const status = parseQuery(params.status) || "all";
   const emails = listAllowedEmails({ q, status, page: parsePage(params.page) });
+  const approvedEmailCount = countAllowedEmails();
 
   return (
     <>
       <AppHeader user={user} />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8">
-        <div>
-          <h1 className="text-2xl font-semibold">Approved emails</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Upload the company email list. People can be added to the org chart only with an email from this list, and each email can belong to only one person.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold">Approved emails</h1>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Upload the company email list. People can be added to the org chart only with an email from this list, and each email can belong to only one person.
+            </p>
+          </div>
+          {approvedEmailCount > 0 ? (
+            <a
+              href="/api/admin/emails"
+              className="rounded-md border border-[var(--line)] px-4 py-2 text-sm hover:bg-[var(--background)]"
+            >
+              Download email list
+            </a>
+          ) : null}
         </div>
 
         <section className="rounded-2xl border border-[var(--line)] bg-white p-6">

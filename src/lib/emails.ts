@@ -88,6 +88,17 @@ export function countAllowedEmails() {
   return row.count;
 }
 
+export function listAllAllowedEmails() {
+  const rows = getDb()
+    .prepare("SELECT email FROM allowed_emails ORDER BY email")
+    .all() as { email: string }[];
+  return rows.map((row) => row.email);
+}
+
+export function formatAllowedEmailsText(emails: string[]) {
+  return emails.length === 0 ? "" : `${emails.join("\r\n")}\r\n`;
+}
+
 export function isAllowedEmail(email: string) {
   const row = getDb()
     .prepare("SELECT email FROM allowed_emails WHERE email = ?")

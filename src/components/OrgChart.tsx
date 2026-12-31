@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import type { ChartFocusPayload, ChartNode, ChartSearchHit } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -149,6 +150,7 @@ function ChartCard({
   expanded,
   focused,
   loading,
+  canManageTeams,
   onToggle,
 }: {
   node: ChartNode;
@@ -156,15 +158,25 @@ function ChartCard({
   expanded: boolean;
   focused: boolean;
   loading: boolean;
+  canManageTeams: boolean;
   onToggle: () => void;
 }) {
+  const canOpenTeam = canManageTeams && node.canUpdateSubtree;
+
   return (
     <div
       id={`chart-node-${node.id}`}
       className={`chart-card chart-level-${level % 3} relative flex flex-col items-center rounded-lg border px-2.5 py-2 shadow-sm ${cardWidth(level)} ${
         focused ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]" : "border-[var(--line)]"
-      }`}
+      } ${canOpenTeam ? "cursor-pointer hover:border-[var(--accent)]" : ""}`}
     >
+      {canOpenTeam ? (
+        <Link
+          href={`/admin/team/${node.id}`}
+          aria-label={`Manage team for ${node.name}`}
+          className="absolute inset-0 z-[1] rounded-lg"
+        />
+      ) : null}
       {node.email ? <CopyEmailButton name={node.name} email={node.email} /> : null}
       {node.reportCount > 0 ? (
         <button
@@ -188,10 +200,12 @@ function ChartCard({
           {loading ? "…" : node.reportCount}
         </button>
       ) : null}
-      <Avatar name={node.name} photoUrl={node.photoUrl} size={avatarSize(level)} />
-      <div className="mt-1.5 text-center">
-        <div className="text-sm font-semibold leading-tight text-[var(--foreground)]">{node.name}</div>
-        <div className="text-xs leading-tight text-[var(--muted)]">{node.titleName}</div>
+      <div className={`flex flex-col items-center ${canOpenTeam ? "pointer-events-none" : ""}`}>
+        <Avatar name={node.name} photoUrl={node.photoUrl} size={avatarSize(level)} />
+        <div className="mt-1.5 text-center">
+          <div className="text-sm font-semibold leading-tight text-[var(--foreground)]">{node.name}</div>
+          <div className="text-xs leading-tight text-[var(--muted)]">{node.titleName}</div>
+        </div>
       </div>
     </div>
   );
@@ -228,6 +242,7 @@ function ChartBranch({
   focusedId,
   chainActive,
   loadingId,
+  canManageTeams,
   onToggle,
   onOpen,
 }: {
@@ -237,6 +252,7 @@ function ChartBranch({
   focusedId: string | null;
   chainActive: boolean;
   loadingId: string | null;
+  canManageTeams: boolean;
   onToggle: (node: ChartNode) => void;
   onOpen: (node: ChartNode) => void;
 }) {
@@ -258,6 +274,7 @@ function ChartBranch({
         expanded={expanded}
         focused={focused}
         loading={loadingId === node.id}
+        canManageTeams={canManageTeams}
         onToggle={() => onToggle(node)}
       />
       {expanded && node.children.length > 0 ? (
@@ -272,6 +289,7 @@ function ChartBranch({
                 focusedId={focusedId}
                 chainActive={chainActive}
                 loadingId={loadingId}
+                canManageTeams={canManageTeams}
                 onToggle={onToggle}
                 onOpen={onOpen}
               />
@@ -288,7 +306,13 @@ function ChartBranch({
   );
 }
 
-export function OrgChart({ root }: { root: ChartNode }) {
+export function OrgChart({
+  root,
+  canManageTeams = false,
+}: {
+  root: ChartNode;
+  canManageTeams?: boolean;
+}) {
   const [tree, setTree] = useState(root);
   const [expandedIds, setExpandedIds] = useState(() => new Set([root.id]));
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -440,6 +464,7 @@ export function OrgChart({ root }: { root: ChartNode }) {
             focusedId={focusedId}
             chainActive={chainActive}
             loadingId={loadingId}
+            canManageTeams={canManageTeams}
             onToggle={onToggle}
             onOpen={openExclusive}
           />

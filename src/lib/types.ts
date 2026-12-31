@@ -46,6 +46,7 @@ export type ChartNode = {
   titleName: string;
   photoUrl: string | null;
   reportCount: number;
+  canUpdateSubtree: boolean;
   children: ChartNode[];
   childrenLoaded: boolean;
 };

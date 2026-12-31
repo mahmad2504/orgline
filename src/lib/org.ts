@@ -563,6 +563,7 @@ function mapChartNode(
     titleName: person.titleName,
     photoUrl: photoPublicUrl(person.id, person.photoPath),
     reportCount: Number(row.reportCount ?? 0),
+    canUpdateSubtree: person.canUpdateSubtree,
     children,
     childrenLoaded,
   };

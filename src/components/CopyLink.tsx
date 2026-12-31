@@ -17,7 +17,7 @@ export function CopyLink({ link, label = "Copy link" }: { link: string; label?: 
       <button
         type="button"
         onClick={copy}
-        className="self-start rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm text-white hover:bg-[var(--accent-hover)]"
+        className="email-action self-start rounded-md bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]"
       >
         {copied ? "Copied" : label}
       </button>

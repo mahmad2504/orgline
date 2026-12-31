@@ -56,24 +56,24 @@ export function InviteEmail({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       <a
         href={draft.mailtoHref}
-        className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm text-white hover:bg-[var(--accent-hover)]"
+        className="email-action rounded-md bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]"
       >
         Open email
       </a>
       <button
         type="button"
         onClick={copyEmail}
-        className="rounded-md border border-[var(--line)] bg-white px-3 py-1.5 text-sm hover:bg-[var(--background)]"
+        className="email-action rounded-md border border-[var(--line)] bg-white hover:bg-[var(--background)]"
       >
         {copiedEmail ? "Copied" : "Copy email"}
       </button>
       <button
         type="button"
         onClick={copyLink}
-        className="rounded-md border border-[var(--line)] bg-white px-3 py-1.5 text-sm hover:bg-[var(--background)]"
+        className="email-action rounded-md border border-[var(--line)] bg-white hover:bg-[var(--background)]"
       >
         {copiedLink ? "Copied" : "Copy invite link"}
       </button>

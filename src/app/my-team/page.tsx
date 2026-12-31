@@ -6,13 +6,14 @@ import { InviteEmail } from "@/components/InviteEmail";
 import { AddReportForm, ReportLoginToggle, SelfForm } from "@/components/TeamForms";
 import { getBaseUrl } from "@/lib/auth";
 import { requireUpdater } from "@/lib/guards";
-import { listDirectReportsForTeam, listJobTitles } from "@/lib/org";
+import { getPerson, listDirectReportsForTeam, listJobTitles } from "@/lib/org";
 import { photoPublicUrl } from "@/lib/photos";
 
 export default async function MyTeamPage() {
   const { user, person } = await requireUpdater();
   const titles = listJobTitles();
   const reports = listDirectReportsForTeam(person.id);
+  const manager = person.managerId ? getPerson(person.managerId) : null;
   const baseUrl = await getBaseUrl();
 
   return (
@@ -24,13 +25,14 @@ export default async function MyTeamPage() {
             person={person}
             photoUrl={photoPublicUrl(person.id, person.photoPath)}
             reportCount={reports.length}
+            manager={manager}
           />
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] bg-white p-6">
           <h2 className="text-lg font-semibold">Add a direct report</h2>
           <div className="mt-4">
-            <AddReportForm titles={titles} managerName={person.name} />
+            <AddReportForm titles={titles} />
           </div>
         </section>
 

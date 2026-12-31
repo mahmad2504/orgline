@@ -11,7 +11,6 @@ import {
 import type { ActionState, JobTitle, PersonWithTitle } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { CopyLink } from "./CopyLink";
-import { InviteEmail } from "./InviteEmail";
 
 const initial: ActionState = {};
 
@@ -50,29 +49,18 @@ function TitleSelect({
 
 function Result({
   state,
-  managerName,
+  showInviteLink = false,
 }: {
   state: ActionState;
-  managerName?: string;
+  showInviteLink?: boolean;
 }) {
-  const inviteLink = state.link;
-  const inviteeName = state.inviteeName;
-  const inviteeEmail = state.inviteeEmail;
+  const inviteLink = showInviteLink ? state.link : undefined;
 
   return (
     <div className="flex flex-col gap-2">
       {state.error ? <p className="text-sm text-[var(--danger)]">{state.error}</p> : null}
       {state.message ? <p className="text-sm text-[var(--accent)]">{state.message}</p> : null}
-      {inviteLink && managerName && inviteeName && inviteeEmail ? (
-        <InviteEmail
-          inviteeName={inviteeName}
-          inviteeEmail={inviteeEmail}
-          managerName={managerName}
-          inviteLink={inviteLink}
-        />
-      ) : inviteLink ? (
-        <CopyLink link={inviteLink} label="Copy invite link" />
-      ) : null}
+      {inviteLink ? <CopyLink link={inviteLink} label="Copy invite link" /> : null}
     </div>
   );
 }
@@ -102,7 +90,7 @@ export function InviteRootForm({ titles }: { titles: JobTitle[] }) {
         Picture (optional)
         <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" />
       </label>
-      <Result state={state} />
+      <Result state={state} showInviteLink />
       <button
         type="submit"
         disabled={pending}
@@ -118,10 +106,12 @@ export function SelfForm({
   person,
   photoUrl,
   reportCount,
+  manager,
 }: {
   person: PersonWithTitle;
   photoUrl: string | null;
   reportCount: number;
+  manager: PersonWithTitle | null;
 }) {
   const [photoState, photoAction, photoPending] = useActionState(updateSelfPhotoAction, initial);
   const [removeState, removeAction, removePending] = useActionState(removeSelfPhotoAction, initial);
@@ -218,6 +208,11 @@ export function SelfForm({
             {" · "}
             {`${reportCount} direct report${reportCount === 1 ? "" : "s"}`}
           </p>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            {manager
+              ? `Reports to ${manager.name} · ${manager.titleName}`
+              : "Top of the chart"}
+          </p>
         </div>
       </div>
       <Result state={photoState} />
@@ -228,10 +223,10 @@ export function SelfForm({
 
 export function AddReportForm({
   titles,
-  managerName,
+  managerId,
 }: {
   titles: JobTitle[];
-  managerName: string;
+  managerId?: string;
 }) {
   const [state, action, pending] = useActionState(addReportAction, initial);
 
@@ -241,6 +236,7 @@ export function AddReportForm({
 
   return (
     <form action={action} className="flex flex-col gap-3">
+      {managerId ? <input type="hidden" name="managerId" value={managerId} /> : null}
       <input name="name" required placeholder="Name" className="rounded-md border border-[var(--line)] px-3 py-2" />
       <input name="email" type="email" required placeholder="Email" className="rounded-md border border-[var(--line)] px-3 py-2" />
       <p className="text-sm text-[var(--muted)]">Email must be on the admin-approved list and unused on the chart.</p>
@@ -253,7 +249,7 @@ export function AddReportForm({
         Picture (optional)
         <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" />
       </label>
-      <Result state={state} managerName={managerName} />
+      <Result state={state} />
       <button
         type="submit"
         disabled={pending}

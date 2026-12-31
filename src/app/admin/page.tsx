@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { CopyLink } from "@/components/CopyLink";
 import { InviteRootForm } from "@/components/TeamForms";
@@ -31,7 +32,7 @@ export default async function AdminPage({
         <div>
           <h1 className="text-2xl font-semibold">Admin</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Upload the approved email list, invite the root person, then copy invite or password-reset links for people on the chart.
+            Upload the approved email list, invite the root person, manage any updater&apos;s team, then copy invite or password-reset links for people on the chart.
           </p>
         </div>
 
@@ -42,9 +43,16 @@ export default async function AdminPage({
               ? "Upload the approved email list before inviting anyone to the chart."
               : `${approvedEmailCount} approved email${approvedEmailCount === 1 ? "" : "s"} can be used on the chart.`}
           </p>
-          <a href="/admin/emails" className="mt-3 inline-block text-sm text-[var(--accent)] hover:underline">
-            Manage email list
-          </a>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <a href="/admin/emails" className="text-sm text-[var(--accent)] hover:underline">
+              Manage email list
+            </a>
+            {approvedEmailCount > 0 ? (
+              <a href="/api/admin/emails" className="text-sm text-[var(--accent)] hover:underline">
+                Download email list
+              </a>
+            ) : null}
+          </div>
         </section>
 
         {!root ? (
@@ -125,11 +133,23 @@ export default async function AdminPage({
                               : "Invite pending"}
                       </td>
                       <td className="py-3 pr-3">
-                        {person.canUpdateSubtree
-                          ? person.reportCount > 0
-                            ? `${person.reportCount} direct report${person.reportCount === 1 ? "" : "s"}`
-                            : "Subtree not started"
-                          : "View only"}
+                        {person.canUpdateSubtree ? (
+                          <div className="flex flex-col gap-1">
+                            <span>
+                              {person.reportCount > 0
+                                ? `${person.reportCount} direct report${person.reportCount === 1 ? "" : "s"}`
+                                : "Subtree not started"}
+                            </span>
+                            <Link
+                              href={`/admin/team/${person.id}`}
+                              className="text-[var(--accent)] hover:underline"
+                            >
+                              Manage team
+                            </Link>
+                          </div>
+                        ) : (
+                          "View only"
+                        )}
                       </td>
                       <td className="py-3">
                         <div className="flex flex-col gap-2">

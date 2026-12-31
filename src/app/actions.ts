@@ -345,19 +345,51 @@ export async function removeSelfPhotoAction(
   }
 }
 
+function managerForReportAction(user: { id: string; isAdmin: boolean }, formData: FormData) {
+  if (user.isAdmin) {
+    const manager = getPerson(String(formData.get("managerId") ?? ""));
+    if (!manager?.canUpdateSubtree) return null;
+    return manager;
+  }
+  const person = getPersonForUser(user.id);
+  if (!person?.canUpdateSubtree) return null;
+  return person;
+}
+
+function canManageDirectReport(
+  user: { id: string; isAdmin: boolean },
+  targetPersonId: string,
+) {
+  const target = getPerson(targetPersonId);
+  if (!target?.managerId) return false;
+  if (user.isAdmin) {
+    const manager = getPerson(target.managerId);
+    return Boolean(manager?.canUpdateSubtree);
+  }
+  const actor = getPersonForUser(user.id);
+  return Boolean(
+    actor?.canUpdateSubtree &&
+      actor.id !== targetPersonId &&
+      canEditPerson(actor.id, targetPersonId),
+  );
+}
+
 export async function addReportAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   try {
     const user = await getCurrentUser();
-    const person = user ? getPersonForUser(user.id) : null;
-    if (!user || !person?.canUpdateSubtree) {
+    if (!user) {
+      return { error: "You cannot update the org chart." };
+    }
+    const manager = managerForReportAction(user, formData);
+    if (!manager) {
       return { error: "You cannot update the org chart." };
     }
     const loginEnabled = formData.get("allowSignIn") === "on";
     const { personId, token } = addDirectReport({
-      managerId: person.id,
+      managerId: manager.id,
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
       jobTitleId: String(formData.get("jobTitleId") ?? ""),
@@ -369,14 +401,7 @@ export async function addReportAction(
     if (!token) {
       return { message: "Direct report added with sign-in disabled." };
     }
-    const created = getPerson(personId);
-    const { getBaseUrl } = await import("@/lib/auth");
-    return {
-      message: "Direct report added. Open the invite email or copy the link to share it.",
-      link: `${await getBaseUrl()}/invite/${token}`,
-      inviteeName: created?.name ?? String(formData.get("name") ?? "").trim(),
-      inviteeEmail: created?.email ?? String(formData.get("email") ?? "").trim(),
-    };
+    return { message: "Direct report added." };
   } catch (error) {
     return fail(error);
   }
@@ -388,12 +413,16 @@ export async function setReportLoginAction(
 ): Promise<ActionState> {
   try {
     const user = await getCurrentUser();
-    const actor = user ? getPersonForUser(user.id) : null;
     const personId = String(formData.get("personId") ?? "");
-    if (!user || !actor?.canUpdateSubtree || !canEditPerson(actor.id, personId)) {
-      return { error: "You can only update sign-in for your own direct reports." };
+    if (!user || !canManageDirectReport(user, personId)) {
+      return {
+        error: user?.isAdmin
+          ? "You can only update sign-in for direct reports of a person who can update a subtree."
+          : "You can only update sign-in for your own direct reports.",
+      };
     }
-    if (personId === actor.id) {
+    const actor = getPersonForUser(user.id);
+    if (actor && personId === actor.id) {
       return { error: "You cannot change your own sign-in." };
     }
     const loginEnabled = formData.get("allowSignIn") === "on";
@@ -422,12 +451,14 @@ export async function setReportLoginAction(
 
 export async function deleteReportAction(formData: FormData) {
   const user = await getCurrentUser();
-  const actor = user ? getPersonForUser(user.id) : null;
   const personId = String(formData.get("personId") ?? "");
-  if (!user || !actor?.canUpdateSubtree || !canEditPerson(actor.id, personId)) {
-    redirect("/chart");
+  if (!user || !canManageDirectReport(user, personId)) {
+    redirect(user?.isAdmin ? "/admin" : "/chart");
   }
-  if (personId === actor.id) redirect("/my-team");
+  const actor = getPersonForUser(user.id);
+  if (actor && personId === actor.id) redirect("/my-team");
+  const managerId = getPerson(personId)?.managerId ?? null;
   deleteSubtree(personId);
   revalidateAll();
+  if (user.isAdmin && managerId) redirect(`/admin/team/${managerId}`);
 }
