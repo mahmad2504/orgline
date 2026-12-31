@@ -16,6 +16,8 @@ export default async function InvitePage({
   if (!invite || !person) error = "This invite link is invalid.";
   else if (invite.acceptedAt || person.userId) {
     error = "This invite has already been used. Sign in with your username and password.";
+  } else if (!person.loginEnabled) {
+    error = "Sign-in is disabled for this person. Ask your manager to enable login.";
   } else if (isExpired(invite.expiresAt)) {
     error = "This invite link has expired. Ask your manager or admin for a new link.";
   }

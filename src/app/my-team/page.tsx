@@ -1,54 +1,36 @@
-import Link from "next/link";
 import { deleteReportAction } from "@/app/actions";
 import { AppHeader } from "@/components/AppHeader";
 import { Avatar } from "@/components/Avatar";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
-import { AddReportForm, ReportForm, SelfForm } from "@/components/TeamForms";
+import { InviteEmail } from "@/components/InviteEmail";
+import { AddReportForm, ReportLoginToggle, SelfForm } from "@/components/TeamForms";
 import { getBaseUrl } from "@/lib/auth";
 import { requireUpdater } from "@/lib/guards";
 import { listDirectReportsForTeam, listJobTitles } from "@/lib/org";
 import { photoPublicUrl } from "@/lib/photos";
 
-export default async function MyTeamPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ report?: string }>;
-}) {
+export default async function MyTeamPage() {
   const { user, person } = await requireUpdater();
-  const { report: openReportId } = await searchParams;
   const titles = listJobTitles();
   const reports = listDirectReportsForTeam(person.id);
-  const openReport = reports.find((report) => report.id === openReportId) ?? null;
   const baseUrl = await getBaseUrl();
-  const inviteLink =
-    openReport?.inviteToken ? `${baseUrl}/invite/${openReport.inviteToken}` : null;
 
   return (
     <>
       <AppHeader user={user} />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8">
-        <div>
-          <h1 className="text-2xl font-semibold">My team</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Update your details and your direct reports. Each person needs an email from the admin-approved list, and that email can appear only once on the chart. Copy the invite link and share it.
-          </p>
-        </div>
-
         <section className="rounded-2xl border border-[var(--line)] bg-white p-6">
-          <div className="mb-4 flex items-center gap-3">
-            <Avatar name={person.name} photoUrl={photoPublicUrl(person.id, person.photoPath)} size={32} />
-            <div>
-              <h2 className="text-lg font-semibold">Your details</h2>
-              <p className="text-sm text-[var(--muted)]">{person.titleName}</p>
-            </div>
-          </div>
-          <SelfForm person={person} titles={titles} />
+          <SelfForm
+            person={person}
+            photoUrl={photoPublicUrl(person.id, person.photoPath)}
+            reportCount={reports.length}
+          />
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] bg-white p-6">
           <h2 className="text-lg font-semibold">Add a direct report</h2>
           <div className="mt-4">
-            <AddReportForm titles={titles} />
+            <AddReportForm titles={titles} managerName={person.name} />
           </div>
         </section>
 
@@ -60,10 +42,13 @@ export default async function MyTeamPage({
             </p>
           ) : (
             reports.map((report) => {
-              const expanded = openReport?.id === report.id;
+              const inviteLink =
+                report.loginEnabled && report.inviteToken
+                  ? `${baseUrl}/invite/${report.inviteToken}`
+                  : null;
               return (
                 <div key={report.id} className="rounded-xl border border-[var(--line)] bg-white p-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
                       <Avatar
                         name={report.name}
@@ -75,21 +60,24 @@ export default async function MyTeamPage({
                         <div className="text-sm text-[var(--muted)]">
                           {report.titleName}
                           {" · "}
-                          {report.inviteAccepted
-                            ? "Joined"
-                            : report.inviteExpired
-                              ? "Invite expired"
-                              : "Invite pending"}
+                          {report.email}
+                          {" · "}
+                          {!report.loginEnabled
+                            ? "Login disabled"
+                            : report.inviteAccepted
+                              ? "Joined"
+                              : report.inviteExpired
+                                ? "Invite expired"
+                                : "Invite pending"}
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={expanded ? "/my-team" : `/my-team?report=${report.id}`}
-                        className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm hover:bg-[var(--background)]"
-                      >
-                        {expanded ? "Close" : "Edit"}
-                      </Link>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <ReportLoginToggle
+                        key={`${report.id}-${report.loginEnabled}`}
+                        personId={report.id}
+                        loginEnabled={report.loginEnabled}
+                      />
                       <ConfirmDelete
                         action={deleteReportAction}
                         personId={report.id}
@@ -97,9 +85,14 @@ export default async function MyTeamPage({
                       />
                     </div>
                   </div>
-                  {expanded ? (
-                    <div className="mt-4">
-                      <ReportForm person={report} titles={titles} inviteLink={inviteLink} />
+                  {inviteLink ? (
+                    <div className="mt-2">
+                      <InviteEmail
+                        inviteeName={report.name}
+                        inviteeEmail={report.email}
+                        managerName={person.name}
+                        inviteLink={inviteLink}
+                      />
                     </div>
                   ) : null}
                 </div>

@@ -58,6 +58,10 @@ button {
   line-height: 1;
 }
 
+.chart-copy-email {
+  padding: 0;
+}
+
 .chart-hidden-hint {
   max-width: 16rem;
   text-align: left;

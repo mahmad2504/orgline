@@ -26,7 +26,7 @@ export async function GET(
   return new NextResponse(file.buffer, {
     headers: {
       "Content-Type": file.type,
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-cache",
     },
   });
 }

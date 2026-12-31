@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import type { ChartFocusPayload, ChartNode, ChartSearchHit } from "@/lib/types";
 import { Avatar } from "./Avatar";
 
@@ -79,6 +79,64 @@ function avatarSize(level: number) {
   return 26;
 }
 
+function CopyEmailButton({ name, email }: { name: string; email: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? `Copied email for ${name}` : `Copy email for ${name}`}
+      title={copied ? "Copied" : "Copy email"}
+      className="chart-copy-email absolute -left-1.5 -top-1.5 z-10 flex h-[16px] w-[16px] items-center justify-center rounded-full border border-[var(--line)] bg-white text-[var(--muted)] shadow-sm hover:bg-[var(--background)] hover:text-[var(--foreground)]"
+    >
+      {copied ? (
+        <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+          <path
+            d="M3.5 8.5 6.5 11.5 12.5 4.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+          <rect
+            x="5.5"
+            y="5.5"
+            width="7"
+            height="7"
+            rx="1.2"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M10.5 5.5V4.2A1.2 1.2 0 0 0 9.3 3H4.2A1.2 1.2 0 0 0 3 4.2v5.1A1.2 1.2 0 0 0 4.2 10.5H5.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 function cardWidth(level: number) {
   if (level <= 0) return "min-w-[132px] max-w-[160px]";
   if (level === 1) return "min-w-[118px] max-w-[144px]";
@@ -107,6 +165,7 @@ function ChartCard({
         focused ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]" : "border-[var(--line)]"
       }`}
     >
+      {node.email ? <CopyEmailButton name={node.name} email={node.email} /> : null}
       {node.reportCount > 0 ? (
         <button
           type="button"
@@ -353,7 +412,7 @@ export function OrgChart({ root }: { root: ChartNode }) {
           <p className="mt-2 text-sm text-[var(--danger)]">{searchError}</p>
         ) : null}
         {visibleResults.length > 0 ? (
-          <ul className="absolute z-10 mt-2 max-h-72 w-full overflow-auto rounded-xl border border-[var(--line)] bg-white shadow-sm">
+          <ul className="absolute z-20 mt-2 max-h-72 w-full overflow-auto rounded-xl border border-[var(--line)] bg-white shadow-sm">
             {visibleResults.map((hit) => (
               <li key={hit.id}>
                 <button

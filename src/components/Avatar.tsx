@@ -19,6 +19,7 @@ export function Avatar({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        key={photoUrl}
         src={photoUrl}
         alt={name}
         width={size}

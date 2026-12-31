@@ -46,7 +46,8 @@ function migrate(database: Database.Database) {
       jobTitleId TEXT NOT NULL REFERENCES job_titles(id),
       photoPath TEXT,
       managerId TEXT REFERENCES people(id),
-      userId TEXT REFERENCES users(id)
+      userId TEXT REFERENCES users(id),
+      loginEnabled INTEGER NOT NULL DEFAULT 1
     );
 
     CREATE TABLE IF NOT EXISTS invites (
@@ -106,6 +107,16 @@ function migrate(database: Database.Database) {
   database.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)",
   );
+
+  const peopleColumns = database
+    .prepare("PRAGMA table_info(people)")
+    .all() as { name: string }[];
+  const peopleColumnNames = new Set(peopleColumns.map((column) => column.name));
+  if (!peopleColumnNames.has("loginEnabled")) {
+    database.exec(
+      "ALTER TABLE people ADD COLUMN loginEnabled INTEGER NOT NULL DEFAULT 1",
+    );
+  }
 
   database.exec(`
     INSERT OR IGNORE INTO allowed_emails (email, createdAt)

@@ -36,9 +36,9 @@ import {
   markInviteAccepted,
   moveJobTitle,
   refreshInvite,
+  setDirectReportLoginEnabled,
   setPersonPhoto,
   updateJobTitle,
-  updatePersonDetails,
 } from "@/lib/org";
 import { deletePhotoFile, savePersonPhoto } from "@/lib/photos";
 import type { ActionState } from "@/lib/types";
@@ -302,26 +302,44 @@ export async function createPasswordResetAction(formData: FormData) {
   revalidateAll();
 }
 
-export async function updateSelfAction(
+async function requireSelfUpdater() {
+  const user = await getCurrentUser();
+  const person = user ? getPersonForUser(user.id) : null;
+  if (!user || !person?.canUpdateSubtree) return null;
+  return { user, person };
+}
+
+export async function updateSelfPhotoAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const user = await getCurrentUser();
-    const person = user ? getPersonForUser(user.id) : null;
-    if (!user || !person?.canUpdateSubtree) {
-      return { error: "You cannot update the org chart." };
+    const actor = await requireSelfUpdater();
+    if (!actor) return { error: "You cannot update the org chart." };
+    const file = formData.get("photo");
+    if (!(file instanceof File) || file.size === 0) {
+      return { error: "Choose a picture to upload." };
     }
-    await updatePersonDetails({
-      personId: person.id,
-      name: String(formData.get("name") ?? ""),
-      jobTitleId: String(formData.get("jobTitleId") ?? ""),
-      email: person.email,
-      invitedByUserId: user.id,
-    });
-    await applyPhoto(person.id, formData);
+    const photoPath = await savePersonPhoto(actor.person.id, file);
+    setPersonPhoto(actor.person.id, photoPath);
     revalidateAll();
-    return { message: "Your details were saved." };
+    return {};
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function removeSelfPhotoAction(
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  try {
+    const actor = await requireSelfUpdater();
+    if (!actor) return { error: "You cannot update the org chart." };
+    deletePhotoFile(actor.person.photoPath);
+    setPersonPhoto(actor.person.id, null);
+    revalidateAll();
+    return {};
   } catch (error) {
     return fail(error);
   }
@@ -337,26 +355,34 @@ export async function addReportAction(
     if (!user || !person?.canUpdateSubtree) {
       return { error: "You cannot update the org chart." };
     }
+    const loginEnabled = formData.get("allowSignIn") === "on";
     const { personId, token } = addDirectReport({
       managerId: person.id,
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
       jobTitleId: String(formData.get("jobTitleId") ?? ""),
       invitedByUserId: user.id,
+      loginEnabled,
     });
     await applyPhoto(personId, formData);
     revalidateAll();
+    if (!token) {
+      return { message: "Direct report added with sign-in disabled." };
+    }
+    const created = getPerson(personId);
     const { getBaseUrl } = await import("@/lib/auth");
     return {
-      message: "Direct report added. Copy this invite link and share it.",
+      message: "Direct report added. Open the invite email or copy the link to share it.",
       link: `${await getBaseUrl()}/invite/${token}`,
+      inviteeName: created?.name ?? String(formData.get("name") ?? "").trim(),
+      inviteeEmail: created?.email ?? String(formData.get("email") ?? "").trim(),
     };
   } catch (error) {
     return fail(error);
   }
 }
 
-export async function updateReportAction(
+export async function setReportLoginAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
@@ -365,25 +391,29 @@ export async function updateReportAction(
     const actor = user ? getPersonForUser(user.id) : null;
     const personId = String(formData.get("personId") ?? "");
     if (!user || !actor?.canUpdateSubtree || !canEditPerson(actor.id, personId)) {
-      return { error: "You can only edit your own direct reports." };
+      return { error: "You can only update sign-in for your own direct reports." };
     }
     if (personId === actor.id) {
-      return { error: "Use your own details form to edit yourself." };
+      return { error: "You cannot change your own sign-in." };
     }
-    const token = updatePersonDetails({
+    const loginEnabled = formData.get("allowSignIn") === "on";
+    const token = setDirectReportLoginEnabled({
       personId,
-      name: String(formData.get("name") ?? ""),
-      jobTitleId: String(formData.get("jobTitleId") ?? ""),
-      email: String(formData.get("email") ?? ""),
+      loginEnabled,
       invitedByUserId: user.id,
     });
-    await applyPhoto(personId, formData);
     revalidateAll();
-    if (!token) return { message: "Direct report updated." };
+    if (!loginEnabled) {
+      return { message: "Sign-in is disabled." };
+    }
+    if (!token) return { message: "Sign-in is allowed." };
+    const report = getPerson(personId);
     const { getBaseUrl } = await import("@/lib/auth");
     return {
-      message: "Direct report updated. Copy this invite link and share it.",
+      message: "Sign-in is allowed. Open the invite email or copy the link to share it.",
       link: `${await getBaseUrl()}/invite/${token}`,
+      inviteeName: report?.name,
+      inviteeEmail: report?.email,
     };
   } catch (error) {
     return fail(error);

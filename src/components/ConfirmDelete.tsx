@@ -12,6 +12,7 @@ export function ConfirmDelete({
   return (
     <form
       action={action}
+      className="text-xs"
       onSubmit={(event) => {
         if (
           !window.confirm(
@@ -25,7 +26,7 @@ export function ConfirmDelete({
       <input type="hidden" name="personId" value={personId} />
       <button
         type="submit"
-        className="rounded-md border border-[var(--danger)] px-3 py-1.5 text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+        className="rounded-md border border-[var(--danger)] px-2 py-0.5 text-[var(--danger)] hover:bg-[var(--danger-soft)]"
       >
         Remove
       </button>

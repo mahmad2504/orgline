@@ -9,6 +9,7 @@ import {
 } from "./crypto";
 import { countAllowedEmails, isAllowedEmail } from "./emails";
 import { clampPage, likeContains, PAGE_SIZE, pageCount } from "./paging";
+import { clearUserSessions } from "./auth";
 import { deletePhotoFile, photoPublicUrl } from "./photos";
 import type {
   AdminPersonRow,
@@ -29,8 +30,9 @@ type TitleRow = {
   canUpdateSubtree: number;
 };
 
-type PersonRow = Omit<Person, "email"> & {
+type PersonRow = Omit<Person, "email" | "loginEnabled"> & {
   email: string | null;
+  loginEnabled?: number;
   titleName?: string;
   canUpdateSubtree?: number;
   reportCount?: number;
@@ -54,6 +56,7 @@ function mapPerson(row: PersonRow): PersonWithTitle {
     photoPath: row.photoPath,
     managerId: row.managerId,
     userId: row.userId,
+    loginEnabled: row.loginEnabled === undefined ? true : Boolean(row.loginEnabled),
     titleName: row.titleName ?? "",
     canUpdateSubtree: Boolean(row.canUpdateSubtree),
   };
@@ -221,7 +224,10 @@ export function listDirectReportsForTeam(managerId: string) {
       ...person,
       inviteAccepted,
       inviteExpired,
-      inviteToken: row.token && !row.acceptedAt && !inviteExpired ? row.token : null,
+      inviteToken:
+        person.loginEnabled && row.token && !row.acceptedAt && !inviteExpired
+          ? row.token
+          : null,
     };
   });
 }
@@ -309,8 +315,8 @@ export function createRootPerson(input: {
   const id = newId();
   getDb()
     .prepare(
-      `INSERT INTO people (id, email, name, jobTitleId, managerId)
-       VALUES (?, ?, ?, ?, NULL)`,
+      `INSERT INTO people (id, email, name, jobTitleId, managerId, loginEnabled)
+       VALUES (?, ?, ?, ?, NULL, 1)`,
     )
     .run(id, email, name, title.id);
   const token = createInvite(id, email, input.invitedByUserId);
@@ -323,6 +329,7 @@ export function addDirectReport(input: {
   email: string;
   jobTitleId: string;
   invitedByUserId: string;
+  loginEnabled?: boolean;
 }) {
   const manager = getPerson(input.managerId);
   if (!manager) throw new Error("Manager was not found.");
@@ -331,17 +338,34 @@ export function addDirectReport(input: {
   const title = requireTitle(input.jobTitleId);
   const email = parseEmail(input.email);
   requireApprovedEmail(email);
+  const loginEnabled = input.loginEnabled !== false;
 
   const id = newId();
   getDb()
     .prepare(
-      `INSERT INTO people (id, email, name, jobTitleId, managerId)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO people (id, email, name, jobTitleId, managerId, loginEnabled)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, email, name, title.id, manager.id);
+    .run(id, email, name, title.id, manager.id, loginEnabled ? 1 : 0);
 
-  const token = createInvite(id, email, input.invitedByUserId);
+  const token = loginEnabled
+    ? createInvite(id, email, input.invitedByUserId)
+    : null;
   return { personId: id, token };
+}
+
+function expireUnusedInvites(personId: string) {
+  getDb()
+    .prepare(
+      "UPDATE invites SET expiresAt = ? WHERE personId = ? AND acceptedAt IS NULL",
+    )
+    .run(new Date().toISOString(), personId);
+}
+
+function requireLoginEnabled(person: PersonWithTitle, action: string) {
+  if (!person.loginEnabled) {
+    throw new Error(`Sign-in is disabled for this person. ${action}`);
+  }
 }
 
 export function updatePersonDetails(input: {
@@ -350,6 +374,7 @@ export function updatePersonDetails(input: {
   jobTitleId: string;
   email?: string | null;
   invitedByUserId: string;
+  loginEnabled?: boolean;
 }) {
   const person = getPerson(input.personId);
   if (!person) throw new Error("Person was not found.");
@@ -366,11 +391,20 @@ export function updatePersonDetails(input: {
   }
   requireApprovedEmail(nextEmail, person.id);
 
+  let nextLoginEnabled = person.loginEnabled;
+  if (input.loginEnabled !== undefined) {
+    if (!person.managerId && !input.loginEnabled) {
+      throw new Error("The root person must be able to sign in.");
+    }
+    nextLoginEnabled = input.loginEnabled;
+  }
+  if (!person.managerId) nextLoginEnabled = true;
+
   getDb()
     .prepare(
-      "UPDATE people SET name = ?, jobTitleId = ?, email = ? WHERE id = ?",
+      "UPDATE people SET name = ?, jobTitleId = ?, email = ?, loginEnabled = ? WHERE id = ?",
     )
-    .run(name, title.id, nextEmail, person.id);
+    .run(name, title.id, nextEmail, nextLoginEnabled ? 1 : 0, person.id);
 
   if (person.userId) {
     getDb()
@@ -378,14 +412,66 @@ export function updatePersonDetails(input: {
       .run(name, person.userId);
   }
 
+  if (!nextLoginEnabled) {
+    expireUnusedInvites(person.id);
+    if (person.userId) clearUserSessions(person.userId);
+    return null;
+  }
+
   let token: string | null = null;
   if (!person.userId) {
     const existing = getLatestInviteForPerson(person.id);
-    if (!existing || existing.acceptedAt || isExpired(existing.expiresAt) || existing.email !== nextEmail) {
+    const loginTurnedOn = !person.loginEnabled && nextLoginEnabled;
+    if (
+      loginTurnedOn ||
+      !existing ||
+      existing.acceptedAt ||
+      isExpired(existing.expiresAt) ||
+      existing.email !== nextEmail
+    ) {
       token = createInvite(person.id, nextEmail, input.invitedByUserId);
     }
   }
   return token;
+}
+
+export function setDirectReportLoginEnabled(input: {
+  personId: string;
+  loginEnabled: boolean;
+  invitedByUserId: string;
+}) {
+  const person = getPerson(input.personId);
+  if (!person) throw new Error("Person was not found.");
+  if (!person.managerId) {
+    throw new Error("The root person must be able to sign in.");
+  }
+
+  if (person.loginEnabled === input.loginEnabled) {
+    return null;
+  }
+
+  getDb()
+    .prepare("UPDATE people SET loginEnabled = ? WHERE id = ?")
+    .run(input.loginEnabled ? 1 : 0, person.id);
+
+  if (!input.loginEnabled) {
+    expireUnusedInvites(person.id);
+    if (person.userId) clearUserSessions(person.userId);
+    return null;
+  }
+
+  if (person.userId) return null;
+
+  const existing = getLatestInviteForPerson(person.id);
+  if (
+    !existing ||
+    existing.acceptedAt ||
+    isExpired(existing.expiresAt) ||
+    existing.email !== person.email
+  ) {
+    return createInvite(person.id, person.email, input.invitedByUserId);
+  }
+  return existing.token;
 }
 
 export function setPersonPhoto(personId: string, photoPath: string | null) {
@@ -439,6 +525,9 @@ export function acceptInvite(token: string) {
   if (isExpired(invite.expiresAt)) throw new Error("This invite link has expired.");
   const person = getPerson(invite.personId);
   if (!person) throw new Error("The invited person is no longer on the chart.");
+  if (!person.loginEnabled) {
+    throw new Error("Sign-in is disabled for this person. Ask your manager to enable login.");
+  }
   if (person.userId) {
     throw new Error("This invite has already been used. Sign in with your username and password.");
   }
@@ -470,6 +559,7 @@ function mapChartNode(
   return {
     id: person.id,
     name: person.name,
+    email: person.email,
     titleName: person.titleName,
     photoUrl: photoPublicUrl(person.id, person.photoPath),
     reportCount: Number(row.reportCount ?? 0),
@@ -566,15 +656,17 @@ export function listAdminPeople(options?: {
   }
 
   if (status === "joined") {
-    filters.push("(people.userId IS NOT NULL OR latest.acceptedAt IS NOT NULL)");
+    filters.push(
+      "people.loginEnabled = 1 AND (people.userId IS NOT NULL OR latest.acceptedAt IS NOT NULL)",
+    );
   } else if (status === "expired") {
     filters.push(
-      "people.userId IS NULL AND latest.acceptedAt IS NULL AND latest.expiresAt IS NOT NULL AND latest.expiresAt <= ?",
+      "people.loginEnabled = 1 AND people.userId IS NULL AND latest.acceptedAt IS NULL AND latest.expiresAt IS NOT NULL AND latest.expiresAt <= ?",
     );
     params.push(now);
   } else if (status === "pending") {
     filters.push(
-      "people.userId IS NULL AND (latest.acceptedAt IS NULL) AND (latest.expiresAt IS NULL OR latest.expiresAt > ?)",
+      "people.loginEnabled = 1 AND people.userId IS NULL AND (latest.acceptedAt IS NULL) AND (latest.expiresAt IS NULL OR latest.expiresAt > ?)",
     );
     params.push(now);
   }
@@ -611,7 +703,7 @@ export function listAdminPeople(options?: {
   const page = clampPage(options?.page ?? 1, total, pageSize);
   const rows = getDb()
     .prepare(
-      `SELECT people.id, people.name, people.email, people.userId,
+      `SELECT people.id, people.name, people.email, people.userId, people.loginEnabled,
               users.username, users.passwordHash,
               job_titles.name AS titleName, job_titles.canUpdateSubtree,
               latest.token, latest.expiresAt, latest.acceptedAt,
@@ -627,6 +719,7 @@ export function listAdminPeople(options?: {
     name: string;
     email: string;
     userId: string | null;
+    loginEnabled: number;
     username: string | null;
     passwordHash: string | null;
     titleName: string;
@@ -656,14 +749,21 @@ export function listAdminPeople(options?: {
         username: row.username,
         titleName: row.titleName,
         canUpdateSubtree: Boolean(row.canUpdateSubtree),
-        inviteToken: row.token && !row.acceptedAt ? row.token : null,
+        inviteToken:
+          Boolean(row.loginEnabled) && row.token && !row.acceptedAt ? row.token : null,
         inviteAccepted,
         inviteExpired,
         resetToken:
-          row.resetToken && !row.resetUsedAt && !resetExpired ? row.resetToken : null,
+          Boolean(row.loginEnabled) &&
+          row.resetToken &&
+          !row.resetUsedAt &&
+          !resetExpired
+            ? row.resetToken
+            : null,
         reportCount: Number(row.reportCount ?? 0),
         signedIn: Boolean(row.userId),
         hasCredentials: Boolean(row.username && row.passwordHash),
+        loginEnabled: Boolean(row.loginEnabled),
       };
     }),
     total,
@@ -676,6 +776,7 @@ export function listAdminPeople(options?: {
 export function refreshInvite(personId: string, invitedByUserId: string) {
   const person = getPerson(personId);
   if (!person?.email) throw new Error("This person has no email to invite.");
+  requireLoginEnabled(person, "Enable login before creating an invite.");
   if (person.userId) throw new Error("This person has already joined. Use a password reset link instead.");
   return createInvite(person.id, person.email, invitedByUserId);
 }
@@ -685,6 +786,7 @@ export function createPasswordResetForPerson(personId: string) {
   if (!person?.userId) {
     throw new Error("This person has not joined yet. Generate an invite link instead.");
   }
+  requireLoginEnabled(person, "Enable login before creating a password reset.");
   return person.userId;
 }
 

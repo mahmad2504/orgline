@@ -1,14 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import {
   addReportAction,
   inviteRootAction,
-  updateReportAction,
-  updateSelfAction,
+  removeSelfPhotoAction,
+  setReportLoginAction,
+  updateSelfPhotoAction,
 } from "@/app/actions";
 import type { ActionState, JobTitle, PersonWithTitle } from "@/lib/types";
+import { Avatar } from "./Avatar";
 import { CopyLink } from "./CopyLink";
+import { InviteEmail } from "./InviteEmail";
 
 const initial: ActionState = {};
 
@@ -45,12 +48,31 @@ function TitleSelect({
   );
 }
 
-function Result({ state }: { state: ActionState }) {
+function Result({
+  state,
+  managerName,
+}: {
+  state: ActionState;
+  managerName?: string;
+}) {
+  const inviteLink = state.link;
+  const inviteeName = state.inviteeName;
+  const inviteeEmail = state.inviteeEmail;
+
   return (
     <div className="flex flex-col gap-2">
       {state.error ? <p className="text-sm text-[var(--danger)]">{state.error}</p> : null}
       {state.message ? <p className="text-sm text-[var(--accent)]">{state.message}</p> : null}
-      {state.link ? <CopyLink link={state.link} label="Copy invite link" /> : null}
+      {inviteLink && managerName && inviteeName && inviteeEmail ? (
+        <InviteEmail
+          inviteeName={inviteeName}
+          inviteeEmail={inviteeEmail}
+          managerName={managerName}
+          inviteLink={inviteLink}
+        />
+      ) : inviteLink ? (
+        <CopyLink link={inviteLink} label="Copy invite link" />
+      ) : null}
     </div>
   );
 }
@@ -94,40 +116,123 @@ export function InviteRootForm({ titles }: { titles: JobTitle[] }) {
 
 export function SelfForm({
   person,
-  titles,
+  photoUrl,
+  reportCount,
 }: {
   person: PersonWithTitle;
-  titles: JobTitle[];
+  photoUrl: string | null;
+  reportCount: number;
 }) {
-  const [state, action, pending] = useActionState(updateSelfAction, initial);
+  const [photoState, photoAction, photoPending] = useActionState(updateSelfPhotoAction, initial);
+  const [removeState, removeAction, removePending] = useActionState(removeSelfPhotoAction, initial);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const photoBusy = photoPending || removePending;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuOpen]);
+
+  function openPicker() {
+    setMenuOpen(false);
+    fileRef.current?.click();
+  }
+
+  function onAvatarClick() {
+    if (photoBusy) return;
+    if (person.photoPath) {
+      setMenuOpen((open) => !open);
+      return;
+    }
+    openPicker();
+  }
+
+  function onPhotoSelected(file: File | undefined) {
+    if (!file) return;
+    const formData = new FormData();
+    formData.set("photo", file);
+    startTransition(() => {
+      photoAction(formData);
+    });
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function removePhoto() {
+    setMenuOpen(false);
+    startTransition(() => {
+      removeAction(new FormData());
+    });
+  }
 
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <input name="name" required defaultValue={person.name} className="rounded-md border border-[var(--line)] px-3 py-2" />
-      <TitleSelect titles={titles} defaultValue={person.jobTitleId} />
-      <label className="text-sm">
-        Picture (optional)
-        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" />
-      </label>
-      {person.photoPath ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="removePhoto" />
-          Remove current picture
-        </label>
-      ) : null}
-      <Result state={state} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-md bg-[var(--accent)] px-4 py-2 text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
-      >
-        {pending ? "Saving..." : "Save my details"}
-      </button>
-    </form>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={onAvatarClick}
+            disabled={photoBusy}
+            aria-label={person.photoPath ? "Change picture" : "Upload a picture"}
+            className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
+          >
+            <Avatar name={person.name} photoUrl={photoUrl} size={56} />
+          </button>
+          {menuOpen ? (
+            <div className="absolute left-0 top-full z-10 mt-2 flex min-w-44 flex-col rounded-md border border-[var(--line)] bg-white py-1 shadow-sm">
+              <button
+                type="button"
+                onClick={openPicker}
+                className="px-3 py-2 text-left text-sm hover:bg-[var(--background)]"
+              >
+                Upload a picture
+              </button>
+              <button
+                type="button"
+                onClick={removePhoto}
+                className="px-3 py-2 text-left text-sm text-[var(--danger)] hover:bg-[var(--background)]"
+              >
+                Remove picture
+              </button>
+            </div>
+          ) : null}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(event) => onPhotoSelected(event.target.files?.[0])}
+          />
+        </div>
+        <div>
+          <h2 className="text-lg font-semibold">{person.name}</h2>
+          <p className="text-sm text-[var(--muted)]">
+            {person.titleName}
+            {" · "}
+            {`${reportCount} direct report${reportCount === 1 ? "" : "s"}`}
+          </p>
+        </div>
+      </div>
+      <Result state={photoState} />
+      <Result state={removeState} />
+    </div>
   );
 }
 
-export function AddReportForm({ titles }: { titles: JobTitle[] }) {
+export function AddReportForm({
+  titles,
+  managerName,
+}: {
+  titles: JobTitle[];
+  managerName: string;
+}) {
   const [state, action, pending] = useActionState(addReportAction, initial);
 
   if (titles.length === 0) {
@@ -140,11 +245,15 @@ export function AddReportForm({ titles }: { titles: JobTitle[] }) {
       <input name="email" type="email" required placeholder="Email" className="rounded-md border border-[var(--line)] px-3 py-2" />
       <p className="text-sm text-[var(--muted)]">Email must be on the admin-approved list and unused on the chart.</p>
       <TitleSelect titles={titles} />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="allowSignIn" defaultChecked />
+        Allow this person to sign in
+      </label>
       <label className="text-sm">
         Picture (optional)
         <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" />
       </label>
-      <Result state={state} />
+      <Result state={state} managerName={managerName} />
       <button
         type="submit"
         disabled={pending}
@@ -156,53 +265,48 @@ export function AddReportForm({ titles }: { titles: JobTitle[] }) {
   );
 }
 
-export function ReportForm({
-  person,
-  titles,
-  inviteLink,
+export function ReportLoginToggle({
+  personId,
+  loginEnabled,
 }: {
-  person: PersonWithTitle;
-  titles: JobTitle[];
-  inviteLink: string | null;
+  personId: string;
+  loginEnabled: boolean;
 }) {
-  const [state, action, pending] = useActionState(updateReportAction, initial);
+  const [state, action, pending] = useActionState(setReportLoginAction, initial);
+  const [checked, setChecked] = useState(loginEnabled);
+
+  useEffect(() => {
+    setChecked(loginEnabled);
+  }, [loginEnabled]);
+
+  useEffect(() => {
+    if (state.error) setChecked(loginEnabled);
+  }, [state.error, loginEnabled]);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[var(--line)] bg-white p-4">
-      <form action={action} className="flex flex-col gap-3">
-        <input type="hidden" name="personId" value={person.id} />
-        <input name="name" required defaultValue={person.name} className="rounded-md border border-[var(--line)] px-3 py-2" />
+    <form action={action} className="flex flex-col items-start gap-1 sm:items-end">
+      <input type="hidden" name="personId" value={personId} />
+      <label className="flex items-center gap-2 text-sm whitespace-nowrap">
         <input
-          name="email"
-          type="email"
-          required
-          defaultValue={person.email}
-          placeholder="Email"
-          disabled={Boolean(person.userId)}
-          className="rounded-md border border-[var(--line)] px-3 py-2 disabled:bg-[var(--background)]"
-        />
-        {person.userId ? <input type="hidden" name="email" value={person.email} /> : null}
-        <TitleSelect titles={titles} defaultValue={person.jobTitleId} />
-        <label className="text-sm">
-          Picture (optional)
-          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" />
-        </label>
-        {person.photoPath ? (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="removePhoto" />
-            Remove current picture
-          </label>
-        ) : null}
-        <Result state={state} />
-        <button
-          type="submit"
+          type="checkbox"
+          name="allowSignIn"
+          checked={checked}
           disabled={pending}
-          className="self-start rounded-md bg-[var(--accent)] px-4 py-2 text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
-        >
-          {pending ? "Saving..." : "Save report"}
-        </button>
-      </form>
-      {inviteLink ? <CopyLink link={inviteLink} label="Copy invite link" /> : null}
-    </div>
+          onChange={(event) => {
+            const nextChecked = event.target.checked;
+            setChecked(nextChecked);
+            const formData = new FormData();
+            formData.set("personId", personId);
+            if (nextChecked) formData.set("allowSignIn", "on");
+            startTransition(() => {
+              action(formData);
+            });
+          }}
+        />
+        Allow sign-in
+      </label>
+      {state.error ? <p className="text-sm text-[var(--danger)]">{state.error}</p> : null}
+      {state.message ? <p className="text-sm text-[var(--accent)]">{state.message}</p> : null}
+    </form>
   );
 }

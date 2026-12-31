@@ -11,7 +11,13 @@ const ALLOWED: Record<string, string> = {
 
 export function photoPublicUrl(personId: string, photoPath: string | null) {
   if (!photoPath) return null;
-  return `/api/photos/${personId}?v=${encodeURIComponent(photoPath)}`;
+  let version = photoPath;
+  try {
+    version = `${photoPath}-${fs.statSync(path.join(uploadsDir(), photoPath)).mtimeMs}`;
+  } catch {
+    // Keep the stored path if the file is missing; the photo route will 404.
+  }
+  return `/api/photos/${personId}?v=${encodeURIComponent(version)}`;
 }
 
 export async function savePersonPhoto(personId: string, file: File | null) {

@@ -181,7 +181,22 @@ export async function getCurrentUser() {
     return null;
   }
 
+  if (!isUserLoginEnabled(row.id)) {
+    getDb()
+      .prepare("DELETE FROM sessions WHERE tokenHash = ?")
+      .run(hashToken(token));
+    return null;
+  }
+
   return mapUser(row);
+}
+
+export function isUserLoginEnabled(userId: string) {
+  const person = getDb()
+    .prepare("SELECT loginEnabled FROM people WHERE userId = ?")
+    .get(userId) as { loginEnabled: number } | undefined;
+  if (!person) return true;
+  return Boolean(person.loginEnabled);
 }
 
 export function getPersonForUser(userId: string): PersonWithTitle | null {
@@ -193,7 +208,10 @@ export function getPersonForUser(userId: string): PersonWithTitle | null {
        WHERE people.userId = ?`,
     )
     .get(userId) as
-    | (Omit<PersonWithTitle, "canUpdateSubtree"> & { canUpdateSubtree: number })
+    | (Omit<PersonWithTitle, "canUpdateSubtree" | "loginEnabled"> & {
+        canUpdateSubtree: number;
+        loginEnabled: number;
+      })
     | undefined;
 
   if (!row) return null;
@@ -201,6 +219,7 @@ export function getPersonForUser(userId: string): PersonWithTitle | null {
     ...row,
     email: row.email ?? "",
     canUpdateSubtree: Boolean(row.canUpdateSubtree),
+    loginEnabled: Boolean(row.loginEnabled),
   };
 }
 
@@ -217,6 +236,9 @@ export function authenticateUser(username: string, password: string) {
     .get(normalized) as UserRow | undefined;
 
   if (!row?.passwordHash || !verifyPassword(password, row.passwordHash)) {
+    return null;
+  }
+  if (!isUserLoginEnabled(row.id)) {
     return null;
   }
   return mapUser(row);
@@ -370,6 +392,9 @@ export function consumePasswordReset(token: string) {
   if (isExpired(reset.expiresAt)) throw new Error("This reset link has expired.");
   const user = getUserById(reset.userId);
   if (!user) throw new Error("This account is no longer available.");
+  if (!isUserLoginEnabled(user.id)) {
+    throw new Error("Sign-in is disabled for this account. Ask your manager to enable login.");
+  }
   return { reset, user };
 }
 

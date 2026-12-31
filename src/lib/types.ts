@@ -21,6 +21,7 @@ export type Person = {
   photoPath: string | null;
   managerId: string | null;
   userId: string | null;
+  loginEnabled: boolean;
 };
 
 export type PersonWithTitle = Person & {
@@ -41,6 +42,7 @@ export type Invite = {
 export type ChartNode = {
   id: string;
   name: string;
+  email: string;
   titleName: string;
   photoUrl: string | null;
   reportCount: number;
@@ -82,10 +84,13 @@ export type AdminPersonRow = {
   reportCount: number;
   signedIn: boolean;
   hasCredentials: boolean;
+  loginEnabled: boolean;
 };
 
 export type ActionState = {
   error?: string;
   link?: string;
   message?: string;
+  inviteeName?: string;
+  inviteeEmail?: string;
 };

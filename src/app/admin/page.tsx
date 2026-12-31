@@ -114,13 +114,15 @@ export default async function AdminPage({
                         </div>
                       </td>
                       <td className="py-3 pr-3">
-                        {person.inviteAccepted
-                          ? person.hasCredentials
-                            ? "Joined"
-                            : "Joined · password needed"
-                          : person.inviteExpired
-                            ? "Invite expired"
-                            : "Invite pending"}
+                        {!person.loginEnabled
+                          ? "Login disabled"
+                          : person.inviteAccepted
+                            ? person.hasCredentials
+                              ? "Joined"
+                              : "Joined · password needed"
+                            : person.inviteExpired
+                              ? "Invite expired"
+                              : "Invite pending"}
                       </td>
                       <td className="py-3 pr-3">
                         {person.canUpdateSubtree
@@ -131,7 +133,11 @@ export default async function AdminPage({
                       </td>
                       <td className="py-3">
                         <div className="flex flex-col gap-2">
-                          {!person.inviteAccepted ? (
+                          {!person.loginEnabled ? (
+                            <p className="text-sm text-[var(--muted)]">
+                              Sign-in is disabled by the resource owner.
+                            </p>
+                          ) : !person.inviteAccepted ? (
                             <form action={refreshInviteAction}>
                               <input type="hidden" name="personId" value={person.id} />
                               <button
@@ -152,13 +158,13 @@ export default async function AdminPage({
                               </button>
                             </form>
                           )}
-                          {person.inviteToken && !person.inviteExpired ? (
+                          {person.loginEnabled && person.inviteToken && !person.inviteExpired ? (
                             <CopyLink
                               link={`${baseUrl}/invite/${person.inviteToken}`}
                               label="Copy invite link"
                             />
                           ) : null}
-                          {person.resetToken ? (
+                          {person.loginEnabled && person.resetToken ? (
                             <CopyLink
                               link={`${baseUrl}/reset/${person.resetToken}`}
                               label="Copy reset link"
