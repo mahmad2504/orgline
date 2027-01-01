@@ -2,7 +2,28 @@
 
 A local web app for keeping one company organizational chart up to date in a distributed way.
 
-## Run
+## Run on a server
+
+The server only needs Git and Docker. Node.js and npm are not required on the host. Docker installs them inside the image while building.
+
+```bash
+git clone https://github.com/mahmad2504/orgline.git
+cd orgline
+docker compose up --build -d
+```
+
+To update later:
+
+```bash
+git pull
+docker compose up --build -d
+```
+
+Open `http://SERVER_ADDRESS:4000`.
+
+Git does not include the live chart. SQLite data and uploaded pictures stay in `data/` on the server, so they persist across updates and container restarts. Copy `data/` onto the server only if this machine should keep an existing chart.
+
+## Run locally
 
 ```bash
 npm install
