@@ -14,7 +14,7 @@ export default async function ResetPasswordPage({
 
   try {
     const { user } = consumePasswordReset(token);
-    username = user.username;
+    username = user.username ?? (user.isAdmin ? null : user.email);
     name = user.name;
   } catch (caught) {
     error = caught instanceof Error ? caught.message : "This reset link is invalid.";

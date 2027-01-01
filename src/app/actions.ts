@@ -18,11 +18,12 @@ import {
   homePathForUser,
   markPasswordResetUsed,
   parsePassword,
+  setInviteeCredentials,
   setUserCredentials,
   setUserPassword,
 } from "@/lib/auth";
 import { isValidEmail, normalizeEmail } from "@/lib/crypto";
-import { addAllowedEmails, readEmailListFile } from "@/lib/emails";
+import { addAllowedEmail, addAllowedEmails, readEmailListFile } from "@/lib/emails";
 import {
   acceptInvite,
   addDirectReport,
@@ -32,6 +33,7 @@ import {
   createRootPerson,
   deleteJobTitle,
   deleteSubtree,
+  forceRemoveAllowedEmail,
   getPerson,
   markInviteAccepted,
   moveJobTitle,
@@ -104,11 +106,11 @@ export async function loginAction(
   const username = String(formData.get("username") ?? "");
   const password = String(formData.get("password") ?? "");
   if (!username.trim() || !password) {
-    return { error: "Enter your username and password." };
+    return { error: "Enter your email or username and password." };
   }
   const user = authenticateUser(username, password);
   if (!user) {
-    return { error: "Invalid username or password." };
+    return { error: "Invalid email, username, or password." };
   }
   await createSession(user.id);
   redirect(homePathForUser(user));
@@ -124,7 +126,6 @@ export async function acceptInviteAction(
   formData: FormData,
 ): Promise<ActionState> {
   const token = String(formData.get("token") ?? "");
-  const username = String(formData.get("username") ?? "");
   const password = String(formData.get("password") ?? "");
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
@@ -134,7 +135,6 @@ export async function acceptInviteAction(
     const user = createUserWithCredentials(
       invite.email,
       person.name,
-      username,
       password,
     );
     markInviteAccepted(invite.id, person.id, user.id);
@@ -161,7 +161,9 @@ export async function resetPasswordAction(
     const { reset, user } = consumePasswordReset(token);
     const updated = user.username
       ? setUserPassword(user.id, password)
-      : setUserCredentials(user.id, username, password);
+      : user.isAdmin
+        ? setUserCredentials(user.id, username, password)
+        : setInviteeCredentials(user.id, password);
     markPasswordResetUsed(reset.id);
     await createSession(updated.id);
     revalidateAll();
@@ -235,6 +237,23 @@ async function applyPhoto(personId: string, formData: FormData) {
   }
 }
 
+export async function addEmailAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const user = await getCurrentUser();
+    if (!user?.isAdmin) return { error: "Admin access is required." };
+    const result = addAllowedEmail(String(formData.get("email") ?? ""));
+    revalidateAll();
+    return {
+      message: `Added ${result.email}. ${result.total} approved email${result.total === 1 ? "" : "s"} on the list.`,
+    };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 export async function uploadEmailListAction(
   _prev: ActionState,
   formData: FormData,
@@ -256,6 +275,33 @@ export async function uploadEmailListAction(
     }
     return {
       message: `Added ${result.added} email${result.added === 1 ? "" : "s"}. ${result.total} approved email${result.total === 1 ? "" : "s"} on the list.`,
+    };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function removeEmailAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const user = await getCurrentUser();
+    if (!user?.isAdmin) return { error: "Admin access is required." };
+    const result = forceRemoveAllowedEmail(String(formData.get("email") ?? ""));
+    revalidateAll();
+    if (result.removedRoot) {
+      return {
+        message: `Force removed ${result.email}. ${result.personName} and everyone on the chart were removed. ${result.total} approved email${result.total === 1 ? "" : "s"} on the list.`,
+      };
+    }
+    if (result.removedFromChart) {
+      return {
+        message: `Force removed ${result.email}. ${result.personName} was removed from the chart. ${result.total} approved email${result.total === 1 ? "" : "s"} on the list.`,
+      };
+    }
+    return {
+      message: `Removed ${result.email}. ${result.total} approved email${result.total === 1 ? "" : "s"} on the list.`,
     };
   } catch (error) {
     return fail(error);

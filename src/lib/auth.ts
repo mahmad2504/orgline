@@ -232,8 +232,8 @@ export function homePathForUser(user: User) {
 export function authenticateUser(username: string, password: string) {
   const normalized = normalizeUsername(username);
   const row = getDb()
-    .prepare(`${USER_SELECT} WHERE username = ?`)
-    .get(normalized) as UserRow | undefined;
+    .prepare(`${USER_SELECT} WHERE username = ? OR email = ?`)
+    .get(normalized, normalizeEmail(username)) as UserRow | undefined;
 
   if (!row?.passwordHash || !verifyPassword(password, row.passwordHash)) {
     return null;
@@ -300,27 +300,44 @@ export function setUserPassword(userId: string, password: string) {
   return getUserById(userId)!;
 }
 
+export function setInviteeCredentials(userId: string, password: string) {
+  const user = getUserRowById(userId);
+  if (!user) throw new Error("Account was not found.");
+  if (user.isAdmin) {
+    throw new Error("Admin credentials are set separately.");
+  }
+  const username = normalizeEmail(user.email);
+  parsePassword(password);
+  if (usernameTaken(username, userId)) {
+    throw new Error("That email is already used as a username.");
+  }
+  getDb()
+    .prepare("UPDATE users SET username = ?, passwordHash = ? WHERE id = ?")
+    .run(username, hashPassword(password), userId);
+  clearUserSessions(userId);
+  return getUserById(userId)!;
+}
+
 export function createUserWithCredentials(
   email: string,
   name: string,
-  username: string,
   password: string,
 ) {
+  const normalizedEmail = normalizeEmail(email);
   const existing = getDb()
     .prepare(`${USER_SELECT} WHERE email = ?`)
-    .get(normalizeEmail(email)) as UserRow | undefined;
+    .get(normalizedEmail) as UserRow | undefined;
 
   if (existing) {
     if (existing.username && existing.passwordHash) {
-      throw new Error("An account already exists for this invite. Sign in with your username and password.");
+      throw new Error("An account already exists for this invite. Sign in with your email and password.");
     }
-    return setUserCredentials(existing.id, username, password);
+    return setInviteeCredentials(existing.id, password);
   }
 
-  const parsedUsername = parseUsername(username);
   parsePassword(password);
-  if (usernameTaken(parsedUsername)) {
-    throw new Error("That username is already taken.");
+  if (usernameTaken(normalizedEmail)) {
+    throw new Error("That email is already used as a username.");
   }
   const id = newId();
   getDb()
@@ -329,9 +346,9 @@ export function createUserWithCredentials(
     )
     .run(
       id,
-      normalizeEmail(email),
+      normalizedEmail,
       name.trim(),
-      parsedUsername,
+      normalizedEmail,
       hashPassword(password),
     );
   return getUserById(id)!;

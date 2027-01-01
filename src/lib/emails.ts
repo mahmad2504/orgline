@@ -7,6 +7,8 @@ export type AllowedEmailRow = {
   email: string;
   onChart: boolean;
   personName: string | null;
+  reportCount: number;
+  isRoot: boolean;
 };
 
 const EMAIL_TOKEN = /[^\s,;<>"]+@[^\s,;<>"]+\.[^\s,;<>"]+/g;
@@ -58,7 +60,13 @@ export function listAllowedEmails(options?: {
   const rows = getDb()
     .prepare(
       `SELECT allowed_emails.email,
-              people.name AS personName
+              people.name AS personName,
+              people.managerId AS managerId,
+              (
+                SELECT COUNT(*)
+                FROM people AS reports
+                WHERE reports.managerId = people.id
+              ) AS reportCount
        ${from}
        ORDER BY allowed_emails.email
        LIMIT ? OFFSET ?`,
@@ -66,6 +74,8 @@ export function listAllowedEmails(options?: {
     .all(...params, pageSize, (page - 1) * pageSize) as {
     email: string;
     personName: string | null;
+    managerId: string | null;
+    reportCount: number;
   }[];
 
   return {
@@ -73,6 +83,8 @@ export function listAllowedEmails(options?: {
       email: row.email,
       onChart: Boolean(row.personName),
       personName: row.personName,
+      reportCount: row.personName ? row.reportCount : 0,
+      isRoot: Boolean(row.personName) && row.managerId == null,
     })),
     total,
     page,
@@ -104,6 +116,57 @@ export function isAllowedEmail(email: string) {
     .prepare("SELECT email FROM allowed_emails WHERE email = ?")
     .get(normalizeEmail(email)) as { email: string } | undefined;
   return Boolean(row);
+}
+
+export function searchAvailableEmails(query: string) {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  const rows = getDb()
+    .prepare(
+      `SELECT allowed_emails.email
+       FROM allowed_emails
+       LEFT JOIN people ON people.email = allowed_emails.email
+       WHERE people.id IS NULL
+         AND allowed_emails.email LIKE ?
+       ORDER BY allowed_emails.email
+       LIMIT 10`,
+    )
+    .all(likeContains(trimmed)) as { email: string }[];
+
+  return rows.map((row) => row.email);
+}
+
+export function removeAllowedEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmail(normalized)) {
+    throw new Error("Enter a valid email address.");
+  }
+  if (!isAllowedEmail(normalized)) {
+    throw new Error("That email is not on the approved list.");
+  }
+
+  getDb().prepare("DELETE FROM allowed_emails WHERE email = ?").run(normalized);
+  return { email: normalized, total: countAllowedEmails() };
+}
+
+export function addAllowedEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  if (!normalized) {
+    throw new Error("Enter an email address.");
+  }
+  if (!isValidEmail(normalized)) {
+    throw new Error("Enter a valid email address.");
+  }
+  if (isAllowedEmail(normalized)) {
+    throw new Error("That email is already on the approved list.");
+  }
+
+  getDb()
+    .prepare("INSERT INTO allowed_emails (email, createdAt) VALUES (?, ?)")
+    .run(normalized, new Date().toISOString());
+
+  return { email: normalized, total: countAllowedEmails() };
 }
 
 export function addAllowedEmails(emails: string[]) {

@@ -23,7 +23,6 @@ export default async function AdminTeamPage({
 
   const titles = listJobTitles();
   const reports = listDirectReportsForTeam(person.id);
-  const manager = person.managerId ? getPerson(person.managerId) : null;
   const baseUrl = await getBaseUrl();
 
   return (
@@ -60,27 +59,6 @@ export default async function AdminTeamPage({
                 {person.email}
                 {" · "}
                 {`${reports.length} direct report${reports.length === 1 ? "" : "s"}`}
-              </p>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                {manager ? (
-                  <>
-                    Reports to{" "}
-                    {manager.canUpdateSubtree ? (
-                      <Link
-                        href={`/admin/team/${manager.id}`}
-                        className="text-[var(--accent)] hover:underline"
-                      >
-                        {manager.name}
-                      </Link>
-                    ) : (
-                      manager.name
-                    )}
-                    {" · "}
-                    {manager.titleName}
-                  </>
-                ) : (
-                  "Top of the chart"
-                )}
               </p>
             </div>
           </div>

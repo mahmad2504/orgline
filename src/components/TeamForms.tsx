@@ -11,6 +11,7 @@ import {
 import type { ActionState, JobTitle, PersonWithTitle } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { CopyLink } from "./CopyLink";
+import { EmailAutocomplete } from "./EmailAutocomplete";
 
 const initial: ActionState = {};
 
@@ -40,7 +41,6 @@ function TitleSelect({
       {options.map((title) => (
         <option key={title.id} value={title.id}>
           {title.name}
-          {title.canUpdateSubtree ? " · can update" : ""}
         </option>
       ))}
     </select>
@@ -106,12 +106,10 @@ export function SelfForm({
   person,
   photoUrl,
   reportCount,
-  manager,
 }: {
   person: PersonWithTitle;
   photoUrl: string | null;
   reportCount: number;
-  manager: PersonWithTitle | null;
 }) {
   const [photoState, photoAction, photoPending] = useActionState(updateSelfPhotoAction, initial);
   const [removeState, removeAction, removePending] = useActionState(removeSelfPhotoAction, initial);
@@ -208,11 +206,6 @@ export function SelfForm({
             {" · "}
             {`${reportCount} direct report${reportCount === 1 ? "" : "s"}`}
           </p>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            {manager
-              ? `Reports to ${manager.name} · ${manager.titleName}`
-              : "Top of the chart"}
-          </p>
         </div>
       </div>
       <Result state={photoState} />
@@ -238,7 +231,7 @@ export function AddReportForm({
     <form action={action} className="flex flex-col gap-3">
       {managerId ? <input type="hidden" name="managerId" value={managerId} /> : null}
       <input name="name" required placeholder="Name" className="rounded-md border border-[var(--line)] px-3 py-2" />
-      <input name="email" type="email" required placeholder="Email" className="rounded-md border border-[var(--line)] px-3 py-2" />
+      <EmailAutocomplete />
       <p className="text-sm text-[var(--muted)]">Email must be on the admin-approved list and unused on the chart.</p>
       <TitleSelect titles={titles} />
       <label className="flex items-center gap-2 text-sm">

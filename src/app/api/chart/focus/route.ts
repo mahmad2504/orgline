@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getPersonForUser } from "@/lib/auth";
 import { getChartFocus } from "@/lib/org";
 
 export async function GET(request: Request) {
@@ -9,7 +9,20 @@ export async function GET(request: Request) {
   }
 
   const personId = new URL(request.url).searchParams.get("personId")?.trim() ?? "";
-  const focus = personId ? getChartFocus(personId) : null;
+  if (!personId) {
+    return NextResponse.json({ error: "Person was not found." }, { status: 404 });
+  }
+
+  let rootPersonId: string | null = null;
+  if (!user.isAdmin) {
+    const person = getPersonForUser(user.id);
+    if (!person) {
+      return NextResponse.json({ error: "Person was not found." }, { status: 404 });
+    }
+    rootPersonId = person.id;
+  }
+
+  const focus = getChartFocus(personId, rootPersonId);
   if (!focus) {
     return NextResponse.json({ error: "Person was not found." }, { status: 404 });
   }

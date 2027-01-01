@@ -1,6 +1,8 @@
+import { AddEmailForm } from "@/components/AddEmailForm";
 import { AppHeader } from "@/components/AppHeader";
 import { EmailUploadForm } from "@/components/EmailUploadForm";
 import { Pagination } from "@/components/Pagination";
+import { RemoveEmailButton } from "@/components/RemoveEmailButton";
 import { requireAdmin } from "@/lib/guards";
 import { countAllowedEmails, listAllowedEmails } from "@/lib/emails";
 import { parsePage, parseQuery } from "@/lib/paging";
@@ -25,7 +27,7 @@ export default async function EmailsPage({
           <div>
             <h1 className="text-2xl font-semibold">Approved emails</h1>
             <p className="mt-1 text-sm text-[var(--muted)]">
-              Upload the company email list. People can be added to the org chart only with an email from this list, and each email can belong to only one person.
+              Add approved emails one at a time, or upload the company email list. People can be added to the org chart only with an email from this list, and each email can belong to only one person. Unused emails can be removed from this list. An email that is already on the chart can be force removed, which also removes that person from the chart.
             </p>
           </div>
           {approvedEmailCount > 0 ? (
@@ -37,6 +39,13 @@ export default async function EmailsPage({
             </a>
           ) : null}
         </div>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-white p-6">
+          <h2 className="text-lg font-semibold">Add email</h2>
+          <div className="mt-4">
+            <AddEmailForm />
+          </div>
+        </section>
 
         <section className="rounded-2xl border border-[var(--line)] bg-white p-6">
           <h2 className="text-lg font-semibold">Upload email list</h2>
@@ -75,7 +84,7 @@ export default async function EmailsPage({
             <p className="mt-4 text-sm text-[var(--muted)]">
               {q || status !== "all"
                 ? "No matching emails."
-                : "No approved emails yet. Upload a list before inviting people to the chart."}
+                : "No approved emails yet. Add an email or upload a list before inviting people to the chart."}
             </p>
           ) : (
             <div className="mt-4 flex flex-col gap-2">
@@ -85,9 +94,18 @@ export default async function EmailsPage({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] px-3 py-2 text-sm"
                 >
                   <span>{row.email}</span>
-                  <span className="text-[var(--muted)]">
-                    {row.onChart ? `On chart · ${row.personName}` : "Available"}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[var(--muted)]">
+                      {row.onChart ? `On chart · ${row.personName}` : "Available"}
+                    </span>
+                    <RemoveEmailButton
+                      email={row.email}
+                      onChart={row.onChart}
+                      personName={row.personName}
+                      reportCount={row.reportCount}
+                      isRoot={row.isRoot}
+                    />
+                  </div>
                 </div>
               ))}
             </div>

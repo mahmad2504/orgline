@@ -148,7 +148,7 @@ function seed() {
     const ceoUserId = upsertLogin(db, {
       email: ceo.email,
       name: ceo.name,
-      username: "ceo",
+      username: ceo.email,
       passwordHash,
       existingUserId: ceo.userId,
     });
@@ -161,7 +161,7 @@ function seed() {
     for (let i = 1; i <= DIRECTOR_COUNT; i += 1) {
       const email = `director${i}@example.com`;
       const name = `Director ${i}`;
-      const username = `director${i}`;
+      const username = email;
       const userId = upsertLogin(db, {
         email,
         name,
@@ -184,7 +184,7 @@ function seed() {
     const bilalUserId = upsertLogin(db, {
       email: bilal.email,
       name: bilal.name,
-      username: "bilal",
+      username: bilal.email,
       passwordHash,
       existingUserId: bilal.userId,
     });
@@ -204,7 +204,7 @@ function seed() {
       const director = directors[i % DIRECTOR_COUNT];
       const email = `manager${pad(i, 2)}@example.com`;
       const name = `Manager ${pad(i, 2)}`;
-      const username = `manager${pad(i, 2)}`;
+      const username = email;
       const userId = upsertLogin(db, {
         email,
         name,
@@ -227,7 +227,7 @@ function seed() {
     const omarUserId = upsertLogin(db, {
       email: omar.email,
       name: omar.name,
-      username: "omar",
+      username: omar.email,
       passwordHash,
       existingUserId: omar.userId,
     });
@@ -240,7 +240,7 @@ function seed() {
     const saraUserId = upsertLogin(db, {
       email: sara.email,
       name: sara.name,
-      username: "sara",
+      username: sara.email,
       passwordHash,
       existingUserId: sara.userId,
     });
@@ -257,7 +257,7 @@ function seed() {
       const manager = managers[(i - 1) % managers.length];
       const email = `engineer${pad(i, 3)}@example.com`;
       const name = `Engineer ${pad(i, 3)}`;
-      const username = `engineer${pad(i, 3)}`;
+      const username = email;
       const userId = upsertLogin(db, {
         email,
         name,
@@ -334,7 +334,16 @@ try {
         ok: true,
         password: TEST_PASSWORD,
         counts,
-        sampleLogins: ["admin", "ceo", "director1", "bilal", "manager01", "sara", "omar", "engineer001"],
+        sampleLogins: [
+          "admin",
+          "ceo@example.com",
+          "director1@example.com",
+          "manager@example.com",
+          "manager01@example.com",
+          "engineer@example.com",
+          "omar@example.com",
+          "engineer001@example.com",
+        ],
       },
       null,
       2,

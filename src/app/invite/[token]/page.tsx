@@ -15,7 +15,7 @@ export default async function InvitePage({
   let error: string | null = null;
   if (!invite || !person) error = "This invite link is invalid.";
   else if (invite.acceptedAt || person.userId) {
-    error = "This invite has already been used. Sign in with your username and password.";
+    error = "This invite has already been used. Sign in with your email and password.";
   } else if (!person.loginEnabled) {
     error = "Sign-in is disabled for this person. Ask your manager to enable login.";
   } else if (isExpired(invite.expiresAt)) {
@@ -36,10 +36,10 @@ export default async function InvitePage({
         ) : (
           <>
             <p className="mt-2 text-sm text-[var(--muted)]">
-              You were invited as <strong>{person?.name}</strong> ({person?.titleName}) using {invite?.email}.
-              Create a username and password for future sign-in.
+              You were invited as <strong>{person?.name}</strong> ({person?.titleName}).
+              Your username is your email. Create a password for future sign-in.
             </p>
-            <AcceptInviteForm token={token} />
+            <AcceptInviteForm token={token} email={invite?.email ?? ""} />
           </>
         )}
       </div>

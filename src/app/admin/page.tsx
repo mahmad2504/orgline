@@ -40,7 +40,7 @@ export default async function AdminPage({
           <h2 className="text-lg font-semibold">Approved emails</h2>
           <p className="mt-2 text-sm text-[var(--muted)]">
             {approvedEmailCount === 0
-              ? "Upload the approved email list before inviting anyone to the chart."
+              ? "Add approved emails before inviting anyone to the chart."
               : `${approvedEmailCount} approved email${approvedEmailCount === 1 ? "" : "s"} can be used on the chart.`}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-4">
@@ -118,7 +118,9 @@ export default async function AdminPage({
                         <div className="font-semibold">{person.name}</div>
                         <div className="text-[var(--muted)]">
                           {person.titleName} · {person.email}
-                          {person.username ? ` · ${person.username}` : ""}
+                          {person.username && person.username !== person.email
+                            ? ` · ${person.username}`
+                            : ""}
                         </div>
                       </td>
                       <td className="py-3 pr-3">

@@ -6,14 +6,13 @@ import { InviteEmail } from "@/components/InviteEmail";
 import { AddReportForm, ReportLoginToggle, SelfForm } from "@/components/TeamForms";
 import { getBaseUrl } from "@/lib/auth";
 import { requireUpdater } from "@/lib/guards";
-import { getPerson, listDirectReportsForTeam, listJobTitles } from "@/lib/org";
+import { listDirectReportsForTeam, listJobTitles } from "@/lib/org";
 import { photoPublicUrl } from "@/lib/photos";
 
 export default async function MyTeamPage() {
   const { user, person } = await requireUpdater();
   const titles = listJobTitles();
   const reports = listDirectReportsForTeam(person.id);
-  const manager = person.managerId ? getPerson(person.managerId) : null;
   const baseUrl = await getBaseUrl();
 
   return (
@@ -25,7 +24,6 @@ export default async function MyTeamPage() {
             person={person}
             photoUrl={photoPublicUrl(person.id, person.photoPath)}
             reportCount={reports.length}
-            manager={manager}
           />
         </section>
 

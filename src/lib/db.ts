@@ -107,6 +107,15 @@ function migrate(database: Database.Database) {
   database.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)",
   );
+  database.exec(`
+    UPDATE users
+    SET username = lower(email)
+    WHERE isAdmin = 0
+      AND passwordHash IS NOT NULL
+      AND email IS NOT NULL
+      AND TRIM(email) != ''
+      AND (username IS NULL OR username != lower(email));
+  `);
 
   const peopleColumns = database
     .prepare("PRAGMA table_info(people)")

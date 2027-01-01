@@ -19,7 +19,7 @@ export function buildInviteEmail(input: {
   const body = [
     `Hi ${inviteeName},`,
     "",
-    `${managerName} added you to the org chart. Open this invite link to create your username and password:`,
+    `${managerName} added you to the org chart. Open this invite link to create your password. Your username is your email address:`,
     "",
     input.inviteLink,
     "",

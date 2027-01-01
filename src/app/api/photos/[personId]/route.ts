@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { getPersonPhotoPath } from "@/lib/org";
+import { getCurrentUser, getPersonForUser } from "@/lib/auth";
+import { getPersonPhotoPath, isInSubtree } from "@/lib/org";
 import { readPhotoFile } from "@/lib/photos";
 
 export async function GET(
@@ -13,6 +13,13 @@ export async function GET(
   }
 
   const { personId } = await params;
+  if (!user.isAdmin) {
+    const person = getPersonForUser(user.id);
+    if (!person || !isInSubtree(person.id, personId)) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+  }
+
   const photoPath = getPersonPhotoPath(personId);
   if (!photoPath) {
     return new NextResponse("Not found", { status: 404 });

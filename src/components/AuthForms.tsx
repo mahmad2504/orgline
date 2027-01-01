@@ -102,7 +102,7 @@ export function LoginForm() {
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <Field label="Username" name="username" autoComplete="username" />
+      <Field label="Email or username" name="username" autoComplete="username" />
       <Field
         label="Password"
         name="password"
@@ -121,13 +121,21 @@ export function LoginForm() {
   );
 }
 
-export function AcceptInviteForm({ token }: { token: string }) {
+export function AcceptInviteForm({
+  token,
+  email,
+}: {
+  token: string;
+  email: string;
+}) {
   const [state, action, pending] = useActionState(acceptInviteAction, initial);
 
   return (
     <form action={action} className="mt-6 flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
-      <Field label="Username" name="username" autoComplete="username" />
+      <p className="text-sm text-[var(--muted)]">
+        Username: <strong>{email}</strong>
+      </p>
       <Field label="Password" name="password" type="password" autoComplete="new-password" />
       <Field
         label="Confirm password"
@@ -136,7 +144,7 @@ export function AcceptInviteForm({ token }: { token: string }) {
         autoComplete="new-password"
       />
       <p className="text-sm text-[var(--muted)]">
-        After you create this account, the invite link will stop working. Use your username and password to sign in later.
+        After you create this account, the invite link will stop working. Use your email and password to sign in later.
       </p>
       {state.error ? <p className="text-sm text-[var(--danger)]">{state.error}</p> : null}
       <button

@@ -7,7 +7,11 @@ import {
   newToken,
   normalizeEmail,
 } from "./crypto";
-import { countAllowedEmails, isAllowedEmail } from "./emails";
+import {
+  countAllowedEmails,
+  isAllowedEmail,
+  removeAllowedEmail,
+} from "./emails";
 import { clampPage, likeContains, PAGE_SIZE, pageCount } from "./paging";
 import { clearUserSessions } from "./auth";
 import { deletePhotoFile, photoPublicUrl } from "./photos";
@@ -496,10 +500,34 @@ function collectSubtreeIds(personId: string) {
   return ids;
 }
 
-export function deleteSubtree(personId: string) {
+export function isInSubtree(rootPersonId: string, targetPersonId: string) {
+  if (!rootPersonId || !targetPersonId) return false;
+  if (rootPersonId === targetPersonId) {
+    return Boolean(getPerson(rootPersonId));
+  }
+
+  const row = getDb()
+    .prepare(
+      `WITH RECURSIVE chain AS (
+         SELECT id, managerId FROM people WHERE id = ?
+         UNION ALL
+         SELECT people.id, people.managerId
+         FROM people
+         JOIN chain ON people.id = chain.managerId
+       )
+       SELECT id FROM chain WHERE id = ? LIMIT 1`,
+    )
+    .get(targetPersonId, rootPersonId) as { id: string } | undefined;
+  return Boolean(row);
+}
+
+export function deleteSubtree(
+  personId: string,
+  options?: { allowRoot?: boolean },
+) {
   const person = getPerson(personId);
   if (!person) throw new Error("Person was not found.");
-  if (!person.managerId) {
+  if (!person.managerId && !options?.allowRoot) {
     throw new Error("The root person cannot be removed from My team.");
   }
 
@@ -520,7 +548,7 @@ export function acceptInvite(token: string) {
   const invite = getInviteByToken(token);
   if (!invite) throw new Error("This invite link is invalid.");
   if (invite.acceptedAt) {
-    throw new Error("This invite has already been used. Sign in with your username and password.");
+    throw new Error("This invite has already been used. Sign in with your email and password.");
   }
   if (isExpired(invite.expiresAt)) throw new Error("This invite link has expired.");
   const person = getPerson(invite.personId);
@@ -529,7 +557,7 @@ export function acceptInvite(token: string) {
     throw new Error("Sign-in is disabled for this person. Ask your manager to enable login.");
   }
   if (person.userId) {
-    throw new Error("This invite has already been used. Sign in with your username and password.");
+    throw new Error("This invite has already been used. Sign in with your email and password.");
   }
   return { invite, person };
 }
@@ -592,10 +620,47 @@ export function getChartOverview(): ChartNode | null {
   return mapChartNode(root, listChartChildren(root.id), true);
 }
 
-export function searchChartPeople(query: string): ChartSearchHit[] {
+export function getChartOverviewForPerson(personId: string): ChartNode | null {
+  const row = getDb()
+    .prepare(
+      `${CHART_PERSON_SELECT}
+       WHERE people.id = ?
+       LIMIT 1`,
+    )
+    .get(personId) as PersonRow | undefined;
+  if (!row) return null;
+  return mapChartNode(row, listChartChildren(row.id), true);
+}
+
+export function searchChartPeople(
+  query: string,
+  rootPersonId?: string | null,
+): ChartSearchHit[] {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
   const like = likeContains(trimmed);
+
+  if (rootPersonId) {
+    return getDb()
+      .prepare(
+        `WITH RECURSIVE subtree AS (
+           SELECT id FROM people WHERE id = ?
+           UNION ALL
+           SELECT people.id
+           FROM people
+           JOIN subtree ON people.managerId = subtree.id
+         )
+         SELECT people.id, people.name, people.email, job_titles.name AS titleName
+         FROM people
+         JOIN job_titles ON job_titles.id = people.jobTitleId
+         JOIN subtree ON subtree.id = people.id
+         WHERE people.name LIKE ? OR people.email LIKE ? OR job_titles.name LIKE ?
+         ORDER BY people.name
+         LIMIT 20`,
+      )
+      .all(rootPersonId, like, like, like) as ChartSearchHit[];
+  }
+
   return getDb()
     .prepare(
       `SELECT people.id, people.name, people.email, job_titles.name AS titleName
@@ -608,7 +673,10 @@ export function searchChartPeople(query: string): ChartSearchHit[] {
     .all(like, like, like) as ChartSearchHit[];
 }
 
-export function getChartFocus(personId: string): ChartFocusPayload | null {
+export function getChartFocus(
+  personId: string,
+  rootPersonId?: string | null,
+): ChartFocusPayload | null {
   const pathRows = getDb()
     .prepare(
       `WITH RECURSIVE chain AS (
@@ -624,7 +692,13 @@ export function getChartFocus(personId: string): ChartFocusPayload | null {
 
   if (pathRows.length === 0) return null;
 
-  const pathIds = pathRows.map((row) => row.id);
+  let pathIds = pathRows.map((row) => row.id);
+  if (rootPersonId) {
+    const rootIndex = pathIds.indexOf(rootPersonId);
+    if (rootIndex < 0) return null;
+    pathIds = pathIds.slice(rootIndex);
+  }
+
   const branches: Record<string, ChartNode[]> = {};
   for (const ancestorId of pathIds.slice(0, -1)) {
     branches[ancestorId] = listChartChildren(ancestorId);
@@ -795,4 +869,32 @@ export function canEditPerson(actorPersonId: string, targetPersonId: string) {
   if (actorPersonId === targetPersonId) return true;
   const target = getPerson(targetPersonId);
   return target?.managerId === actorPersonId;
+}
+
+export function forceRemoveAllowedEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmail(normalized)) {
+    throw new Error("Enter a valid email address.");
+  }
+  if (!isAllowedEmail(normalized)) {
+    throw new Error("That email is not on the approved list.");
+  }
+
+  const person = getDb()
+    .prepare("SELECT id, name, managerId FROM people WHERE email = ?")
+    .get(normalized) as
+    | { id: string; name: string; managerId: string | null }
+    | undefined;
+
+  if (person) {
+    deleteSubtree(person.id, { allowRoot: true });
+  }
+
+  const result = removeAllowedEmail(normalized);
+  return {
+    ...result,
+    removedFromChart: Boolean(person),
+    personName: person?.name ?? null,
+    removedRoot: Boolean(person && person.managerId == null),
+  };
 }
