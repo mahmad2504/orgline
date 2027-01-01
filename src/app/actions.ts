@@ -36,7 +36,6 @@ import {
   forceRemoveAllowedEmail,
   getPerson,
   markInviteAccepted,
-  moveJobTitle,
   refreshInvite,
   setDirectReportLoginEnabled,
   setPersonJobTitle,
@@ -52,6 +51,18 @@ function fail(error: unknown): ActionState {
 
 function revalidateAll() {
   revalidatePath("/", "layout");
+}
+
+function titlesListPath(formData: FormData) {
+  const search = new URLSearchParams();
+  const q = String(formData.get("q") ?? "").trim();
+  const status = String(formData.get("status") ?? "").trim();
+  const page = String(formData.get("page") ?? "").trim();
+  if (q) search.set("q", q);
+  if (status && status !== "all") search.set("status", status);
+  if (page && page !== "1") search.set("page", page);
+  const query = search.toString();
+  return query ? `/admin/titles?${query}` : "/admin/titles";
 }
 
 export async function setupAdminAction(
@@ -175,18 +186,24 @@ export async function resetPasswordAction(
   }
 }
 
-export async function createTitleAction(formData: FormData) {
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) redirect("/login");
+export async function createTitleAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
-    createJobTitle(
+    const user = await getCurrentUser();
+    if (!user?.isAdmin) return { error: "Admin access is required." };
+    const result = createJobTitle(
       String(formData.get("name") ?? ""),
       formData.get("canUpdateSubtree") === "on",
     );
-  } catch {
-    redirect("/admin/titles");
+    revalidateAll();
+    return {
+      message: `Added ${result.name}. ${result.total} job title${result.total === 1 ? "" : "s"} on the list.`,
+    };
+  } catch (error) {
+    return fail(error);
   }
-  revalidateAll();
 }
 
 export async function updateTitleAction(formData: FormData) {
@@ -199,7 +216,7 @@ export async function updateTitleAction(formData: FormData) {
       formData.get("canUpdateSubtree") === "on",
     );
   } catch {
-    redirect("/admin/titles");
+    redirect(titlesListPath(formData));
   }
   revalidateAll();
 }
@@ -210,17 +227,7 @@ export async function deleteTitleAction(formData: FormData) {
   try {
     deleteJobTitle(String(formData.get("id") ?? ""));
   } catch {
-    redirect("/admin/titles");
-  }
-  revalidateAll();
-}
-
-export async function moveTitleAction(formData: FormData) {
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) redirect("/login");
-  const direction = String(formData.get("direction") ?? "");
-  if (direction === "up" || direction === "down") {
-    moveJobTitle(String(formData.get("id") ?? ""), direction);
+    redirect(titlesListPath(formData));
   }
   revalidateAll();
 }

@@ -35,7 +35,7 @@ Open [http://localhost:4000](http://localhost:4000).
 ## First use
 
 1. Create the admin account with a username and password.
-2. Add job titles and mark which titles can update a subtree.
+2. Add job titles and mark which titles can update a subtree. On the Job titles page, search or filter the titles you have already added.
 3. Add approved emails one at a time from the Emails page, or upload the company email list as a CSV or TXT file. Admins can download the current approved list as a TXT file from the Emails page, and can remove unused emails from that list. An email that is already on the chart can be force removed; that person is also removed from the chart, along with their subtree. Force removing the root person's email clears the chart.
 4. Invite the root person with an email from that list and copy the invite link.
 5. The root person opens the invite, creates a password, and adds their team. Their username is their email. A person can click their picture to upload or remove it. Name is set by the resource owner, or by admin for the root person. Admin can later change the root person's job title on the Admin page. The root person must keep a title that can update a subtree.

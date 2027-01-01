@@ -75,6 +75,61 @@ export function listJobTitles() {
   return rows.map(mapTitle);
 }
 
+export function countJobTitles() {
+  return (
+    getDb().prepare("SELECT COUNT(*) AS count FROM job_titles").get() as {
+      count: number;
+    }
+  ).count;
+}
+
+export function listJobTitlesPage(options?: {
+  q?: string;
+  status?: string;
+  page?: number;
+}): PageResult<JobTitle> {
+  const q = options?.q?.trim() ?? "";
+  const status = options?.status ?? "all";
+  const pageSize = PAGE_SIZE;
+  const filters: string[] = [];
+  const params: string[] = [];
+
+  if (q) {
+    filters.push("name LIKE ?");
+    params.push(likeContains(q));
+  }
+  if (status === "updater") {
+    filters.push("canUpdateSubtree = 1");
+  } else if (status === "view-only") {
+    filters.push("canUpdateSubtree = 0");
+  }
+
+  const where = filters.length > 0 ? `WHERE ${filters.join(" AND ")}` : "";
+  const total = (
+    getDb()
+      .prepare(`SELECT COUNT(*) AS count FROM job_titles ${where}`)
+      .get(...params) as { count: number }
+  ).count;
+  const page = clampPage(options?.page ?? 1, total, pageSize);
+  const rows = getDb()
+    .prepare(
+      `SELECT id, name, sortOrder, canUpdateSubtree
+       FROM job_titles
+       ${where}
+       ORDER BY sortOrder, name
+       LIMIT ? OFFSET ?`,
+    )
+    .all(...params, pageSize, (page - 1) * pageSize) as TitleRow[];
+
+  return {
+    rows: rows.map(mapTitle),
+    total,
+    page,
+    pageSize,
+    pageCount: pageCount(total, pageSize),
+  };
+}
+
 export function getJobTitle(id: string) {
   const row = getDb()
     .prepare(
@@ -99,6 +154,7 @@ export function createJobTitle(name: string, canUpdateSubtree: boolean) {
   } catch {
     throw new Error("That job title already exists.");
   }
+  return { name: trimmed, total: countJobTitles() };
 }
 
 export function updateJobTitle(
@@ -127,27 +183,6 @@ export function deleteJobTitle(id: string) {
     throw new Error("This title is assigned to someone on the chart.");
   }
   getDb().prepare("DELETE FROM job_titles WHERE id = ?").run(id);
-}
-
-export function moveJobTitle(id: string, direction: "up" | "down") {
-  const titles = listJobTitles();
-  const index = titles.findIndex((title) => title.id === id);
-  const swapWith = direction === "up" ? index - 1 : index + 1;
-  if (index < 0 || swapWith < 0 || swapWith >= titles.length) return;
-  const current = titles[index];
-  const other = titles[swapWith];
-  const db = getDb();
-  const tx = db.transaction(() => {
-    db.prepare("UPDATE job_titles SET sortOrder = ? WHERE id = ?").run(
-      other.sortOrder,
-      current.id,
-    );
-    db.prepare("UPDATE job_titles SET sortOrder = ? WHERE id = ?").run(
-      current.sortOrder,
-      other.id,
-    );
-  });
-  tx();
 }
 
 export function getPersonPhotoPath(id: string) {
