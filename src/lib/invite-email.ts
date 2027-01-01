@@ -2,7 +2,6 @@ export type InviteEmailDraft = {
   to: string;
   subject: string;
   body: string;
-  mailtoHref: string;
   copyText: string;
 };
 
@@ -30,7 +29,6 @@ export function buildInviteEmail(input: {
     to,
     subject,
     body,
-    mailtoHref: `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
     copyText: [`To: ${to}`, `Subject: ${subject}`, "", body].join("\n"),
   };
 }

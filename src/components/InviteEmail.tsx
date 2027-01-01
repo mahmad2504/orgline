@@ -1,25 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/copy-text";
 import { buildInviteEmail } from "@/lib/invite-email";
-
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.left = "-9999px";
-    document.body.appendChild(area);
-    area.select();
-    const copied = document.execCommand("copy");
-    document.body.removeChild(area);
-    return copied;
-  }
-}
 
 export function InviteEmail({
   inviteeName,
@@ -57,12 +40,6 @@ export function InviteEmail({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <a
-        href={draft.mailtoHref}
-        className="email-action rounded-md bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]"
-      >
-        Open email
-      </a>
       <button
         type="button"
         onClick={copyEmail}

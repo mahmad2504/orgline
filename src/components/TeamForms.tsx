@@ -5,6 +5,7 @@ import {
   addReportAction,
   inviteRootAction,
   removeSelfPhotoAction,
+  setReportJobTitleAction,
   setReportLoginAction,
   updateSelfPhotoAction,
 } from "@/app/actions";
@@ -250,6 +251,56 @@ export function AddReportForm({
       >
         {pending ? "Adding..." : "Add direct report"}
       </button>
+    </form>
+  );
+}
+
+export function ReportTitleSelect({
+  personId,
+  jobTitleId,
+  titles,
+  updaterOnly = false,
+}: {
+  personId: string;
+  jobTitleId: string;
+  titles: JobTitle[];
+  updaterOnly?: boolean;
+}) {
+  const [state, action, pending] = useActionState(setReportJobTitleAction, initial);
+  const [draft, setDraft] = useState<string | null>(null);
+  const options = updaterOnly
+    ? titles.filter((title) => title.canUpdateSubtree)
+    : titles;
+  const selected = state.error && !pending ? jobTitleId : (draft ?? jobTitleId);
+
+  return (
+    <form action={action} className="flex flex-col items-start gap-1">
+      <input type="hidden" name="personId" value={personId} />
+      <select
+        name="jobTitleId"
+        value={selected}
+        disabled={pending || options.length === 0}
+        aria-label="Job title"
+        className="max-w-full rounded-md border border-[var(--line)] px-2 py-1 text-sm"
+        onChange={(event) => {
+          const nextTitleId = event.target.value;
+          setDraft(nextTitleId);
+          const formData = new FormData();
+          formData.set("personId", personId);
+          formData.set("jobTitleId", nextTitleId);
+          startTransition(() => {
+            action(formData);
+          });
+        }}
+      >
+        {options.map((title) => (
+          <option key={title.id} value={title.id}>
+            {title.name}
+          </option>
+        ))}
+      </select>
+      {state.error ? <p className="text-sm text-[var(--danger)]">{state.error}</p> : null}
+      {state.message ? <p className="text-sm text-[var(--accent)]">{state.message}</p> : null}
     </form>
   );
 }

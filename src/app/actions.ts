@@ -39,6 +39,7 @@ import {
   moveJobTitle,
   refreshInvite,
   setDirectReportLoginEnabled,
+  setPersonJobTitle,
   setPersonPhoto,
   updateJobTitle,
 } from "@/lib/org";
@@ -448,6 +449,44 @@ export async function addReportAction(
       return { message: "Direct report added with sign-in disabled." };
     }
     return { message: "Direct report added." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function setReportJobTitleAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const user = await getCurrentUser();
+    const personId = String(formData.get("personId") ?? "");
+    const jobTitleId = String(formData.get("jobTitleId") ?? "");
+    if (!user) {
+      return { error: "You cannot update the org chart." };
+    }
+    const target = getPerson(personId);
+    if (!target) {
+      return { error: "Person was not found." };
+    }
+    const actor = getPersonForUser(user.id);
+    if (actor && personId === actor.id) {
+      return { error: "You cannot change your own job title." };
+    }
+    if (!target.managerId) {
+      if (!user.isAdmin) {
+        return { error: "Only admin can change the root person's job title." };
+      }
+    } else if (!canManageDirectReport(user, personId)) {
+      return {
+        error: user.isAdmin
+          ? "You can only update the job title for direct reports of a person who can update a subtree."
+          : "You can only update the job title for your own direct reports.",
+      };
+    }
+    setPersonJobTitle({ personId, jobTitleId });
+    revalidateAll();
+    return { message: "Job title updated." };
   } catch (error) {
     return fail(error);
   }

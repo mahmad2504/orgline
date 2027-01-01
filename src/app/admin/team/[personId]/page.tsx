@@ -5,7 +5,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { Avatar } from "@/components/Avatar";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { InviteEmail } from "@/components/InviteEmail";
-import { AddReportForm, ReportLoginToggle } from "@/components/TeamForms";
+import { AddReportForm, ReportLoginToggle, ReportTitleSelect } from "@/components/TeamForms";
 import { getBaseUrl } from "@/lib/auth";
 import { requireAdmin } from "@/lib/guards";
 import { getPerson, listDirectReportsForTeam, listJobTitles } from "@/lib/org";
@@ -40,7 +40,7 @@ export default async function AdminTeamPage({
           </div>
           <h1 className="mt-2 text-2xl font-semibold">Manage team</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Add direct reports, change sign-in, or remove people for this resource owner.
+            Add direct reports, change job title or sign-in, or remove people for this resource owner.
           </p>
         </div>
 
@@ -94,18 +94,24 @@ export default async function AdminTeamPage({
                       />
                       <div>
                         <div className="font-medium">{report.name}</div>
-                        <div className="text-sm text-[var(--muted)]">
-                          {report.titleName}
-                          {" · "}
-                          {report.email}
-                          {" · "}
-                          {!report.loginEnabled
-                            ? "Login disabled"
-                            : report.inviteAccepted
-                              ? "Joined"
-                              : report.inviteExpired
-                                ? "Invite expired"
-                                : "Invite pending"}
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[var(--muted)]">
+                          <ReportTitleSelect
+                            key={`${report.id}-${report.jobTitleId}`}
+                            personId={report.id}
+                            jobTitleId={report.jobTitleId}
+                            titles={titles}
+                          />
+                          <span>
+                            {report.email}
+                            {" · "}
+                            {!report.loginEnabled
+                              ? "Login disabled"
+                              : report.inviteAccepted
+                                ? "Joined"
+                                : report.inviteExpired
+                                  ? "Invite expired"
+                                  : "Invite pending"}
+                          </span>
                         </div>
                       </div>
                     </div>

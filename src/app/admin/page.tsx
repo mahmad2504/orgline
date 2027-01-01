@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { CopyLink } from "@/components/CopyLink";
-import { InviteRootForm } from "@/components/TeamForms";
+import { InviteRootForm, ReportTitleSelect } from "@/components/TeamForms";
 import { Pagination } from "@/components/Pagination";
 import { createPasswordResetAction, refreshInviteAction } from "@/app/actions";
 import { getBaseUrl } from "@/lib/auth";
@@ -65,9 +65,17 @@ export default async function AdminPage({
         ) : (
           <section className="rounded-2xl border border-[var(--line)] bg-white p-6">
             <h2 className="text-lg font-semibold">Root person</h2>
-            <p className="mt-2 text-sm">
-              {root.name} · {root.titleName} · {root.email}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span>{root.name}</span>
+              <ReportTitleSelect
+                key={`${root.id}-${root.jobTitleId}`}
+                personId={root.id}
+                jobTitleId={root.jobTitleId}
+                titles={titles}
+                updaterOnly
+              />
+              <span>{root.email}</span>
+            </div>
           </section>
         )}
 

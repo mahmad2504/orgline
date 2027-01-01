@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/copy-text";
 
 export function CopyLink({ link, label = "Copy link" }: { link: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
-    await navigator.clipboard.writeText(link);
+    const copiedOk = await copyText(link);
+    if (!copiedOk) return;
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
+import { copyText } from "@/lib/copy-text";
 import type { ChartFocusPayload, ChartNode, ChartSearchHit } from "@/lib/types";
 import { Avatar } from "./Avatar";
 
@@ -85,13 +86,13 @@ function CopyEmailButton({ name, email }: { name: string; email: string }) {
 
   async function copy(event: MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(email);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
+    const copiedOk = await copyText(email);
+    if (!copiedOk) {
       setCopied(false);
+      return;
     }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
   }
 
   return (

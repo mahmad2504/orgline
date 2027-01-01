@@ -439,6 +439,20 @@ export function updatePersonDetails(input: {
   return token;
 }
 
+export function setPersonJobTitle(input: { personId: string; jobTitleId: string }) {
+  const person = getPerson(input.personId);
+  if (!person) throw new Error("Person was not found.");
+  const title = requireTitle(input.jobTitleId);
+  if (!person.managerId && !title.canUpdateSubtree) {
+    throw new Error("The root person needs a title that can update the subtree.");
+  }
+  if (person.jobTitleId === title.id) return;
+
+  getDb()
+    .prepare("UPDATE people SET jobTitleId = ? WHERE id = ?")
+    .run(title.id, person.id);
+}
+
 export function setDirectReportLoginEnabled(input: {
   personId: string;
   loginEnabled: boolean;
