@@ -43,6 +43,7 @@ next-env.d.ts
 # local app data
 /data/*.db
 /data/*.db-*
+/data/.sohail-hash-backup
 /data/uploads/*
 !/data/uploads/.gitkeep
 
