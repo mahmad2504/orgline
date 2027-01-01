@@ -25,6 +25,7 @@ import type {
   PageResult,
   Person,
   PersonWithTitle,
+  TeamReport,
 } from "./types";
 
 type TitleRow = {
@@ -230,11 +231,12 @@ export function listDirectReports(managerId: string) {
   return rows.map(mapPerson);
 }
 
-export function listDirectReportsForTeam(managerId: string) {
+export function listDirectReportsForTeam(managerId: string): TeamReport[] {
   const rows = getDb()
     .prepare(
       `SELECT people.*, job_titles.name AS titleName, job_titles.canUpdateSubtree,
-              latest.token, latest.expiresAt, latest.acceptedAt
+              latest.token, latest.expiresAt, latest.acceptedAt,
+              (SELECT COUNT(*) FROM people AS reports WHERE reports.managerId = people.id) AS reportCount
        FROM people
        JOIN job_titles ON job_titles.id = people.jobTitleId
        LEFT JOIN (
@@ -267,6 +269,7 @@ export function listDirectReportsForTeam(managerId: string) {
         person.loginEnabled && row.token && !row.acceptedAt && !inviteExpired
           ? row.token
           : null,
+      reportCount: Number(row.reportCount ?? 0),
     };
   });
 }
@@ -918,6 +921,13 @@ export function canEditPerson(actorPersonId: string, targetPersonId: string) {
   if (actorPersonId === targetPersonId) return true;
   const target = getPerson(targetPersonId);
   return target?.managerId === actorPersonId;
+}
+
+export function canManageTeam(actorPersonId: string, managerPersonId: string) {
+  const actor = getPerson(actorPersonId);
+  const manager = getPerson(managerPersonId);
+  if (!actor?.canUpdateSubtree || !manager?.canUpdateSubtree) return false;
+  return isInSubtree(actorPersonId, managerPersonId);
 }
 
 export function forceRemoveAllowedEmail(email: string) {

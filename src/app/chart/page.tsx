@@ -25,7 +25,7 @@ export default async function ChartPage() {
           {user.isAdmin
             ? "Search for a person, expand a team, or click a resource owner to manage their team."
             : ownPersonId
-              ? "Search for someone on your team, expand a team, or click your tile to manage your team."
+              ? "Search for someone on your team, expand a team, or click a resource owner to manage their team."
               : "Search for someone on your team, or expand a team to focus that chain of the chart."}
         </p>
         <div className="mt-8">

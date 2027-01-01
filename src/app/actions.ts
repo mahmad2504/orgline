@@ -27,7 +27,7 @@ import { addAllowedEmail, addAllowedEmails, readEmailListFile } from "@/lib/emai
 import {
   acceptInvite,
   addDirectReport,
-  canEditPerson,
+  canManageTeam,
   createJobTitle,
   createPasswordResetForPerson,
   createRootPerson,
@@ -400,14 +400,17 @@ export async function removeSelfPhotoAction(
 }
 
 function managerForReportAction(user: { id: string; isAdmin: boolean }, formData: FormData) {
+  const requestedManagerId = String(formData.get("managerId") ?? "").trim();
   if (user.isAdmin) {
-    const manager = getPerson(String(formData.get("managerId") ?? ""));
+    const manager = getPerson(requestedManagerId);
     if (!manager?.canUpdateSubtree) return null;
     return manager;
   }
   const person = getPersonForUser(user.id);
   if (!person?.canUpdateSubtree) return null;
-  return person;
+  if (!requestedManagerId || requestedManagerId === person.id) return person;
+  if (!canManageTeam(person.id, requestedManagerId)) return null;
+  return getPerson(requestedManagerId);
 }
 
 function canManageDirectReport(
@@ -424,7 +427,7 @@ function canManageDirectReport(
   return Boolean(
     actor?.canUpdateSubtree &&
       actor.id !== targetPersonId &&
-      canEditPerson(actor.id, targetPersonId),
+      canManageTeam(actor.id, target.managerId),
   );
 }
 
@@ -488,7 +491,7 @@ export async function setReportJobTitleAction(
       return {
         error: user.isAdmin
           ? "You can only update the job title for direct reports of a person who can update a subtree."
-          : "You can only update the job title for your own direct reports.",
+          : "You can only update the job title for people on teams you manage.",
       };
     }
     setPersonJobTitle({ personId, jobTitleId });
@@ -510,7 +513,7 @@ export async function setReportLoginAction(
       return {
         error: user?.isAdmin
           ? "You can only update sign-in for direct reports of a person who can update a subtree."
-          : "You can only update sign-in for your own direct reports.",
+          : "You can only update sign-in for people on teams you manage.",
       };
     }
     const actor = getPersonForUser(user.id);
@@ -553,4 +556,5 @@ export async function deleteReportAction(formData: FormData) {
   deleteSubtree(personId);
   revalidateAll();
   if (user.isAdmin && managerId) redirect(`/admin/team/${managerId}`);
+  if (managerId && actor && managerId !== actor.id) redirect(`/my-team/${managerId}`);
 }

@@ -29,6 +29,13 @@ export type PersonWithTitle = Person & {
   canUpdateSubtree: boolean;
 };
 
+export type TeamReport = PersonWithTitle & {
+  inviteAccepted: boolean;
+  inviteExpired: boolean;
+  inviteToken: string | null;
+  reportCount: number;
+};
+
 export type Invite = {
   id: string;
   token: string;

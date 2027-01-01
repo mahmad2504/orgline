@@ -165,8 +165,13 @@ function ChartCard({
   onToggle: () => void;
 }) {
   const isOwnTile = Boolean(ownPersonId) && node.id === ownPersonId && node.canUpdateSubtree;
-  const canOpenTeam = (canManageTeams && node.canUpdateSubtree) || isOwnTile;
-  const teamHref = isOwnTile && !canManageTeams ? "/my-team" : `/admin/team/${node.id}`;
+  const canOpenSubtreeTeam = Boolean(ownPersonId) && node.canUpdateSubtree;
+  const canOpenTeam = (canManageTeams && node.canUpdateSubtree) || canOpenSubtreeTeam;
+  const teamHref = canManageTeams
+    ? `/admin/team/${node.id}`
+    : isOwnTile
+      ? "/my-team"
+      : `/my-team/${node.id}`;
   const teamLabel = isOwnTile && !canManageTeams ? "Manage my team" : `Manage team for ${node.name}`;
 
   return (
