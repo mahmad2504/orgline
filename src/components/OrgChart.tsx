@@ -173,10 +173,12 @@ function ChartCard({
       ? "/my-team"
       : `/my-team/${node.id}`;
   const teamLabel = isOwnTile && !canManageTeams ? "Manage my team" : `Manage team for ${node.name}`;
+  const tileHoverTitle = `${node.name}\n${node.titleName}`;
 
   return (
     <div
       id={`chart-node-${node.id}`}
+      title={tileHoverTitle}
       className={`chart-card chart-level-${level % 3} relative flex flex-col items-center rounded-lg border px-2.5 py-2 shadow-sm ${cardWidth(level)} ${
         focused ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]" : "border-[var(--line)]"
       } ${canOpenTeam ? "cursor-pointer hover:border-[var(--accent)]" : ""}`}
@@ -185,7 +187,7 @@ function ChartCard({
         <Link
           href={teamHref}
           aria-label={teamLabel}
-          title={node.name}
+          title={tileHoverTitle}
           className="absolute inset-0 z-[1] rounded-lg"
         />
       ) : null}
@@ -217,13 +219,13 @@ function ChartCard({
         <div className="mt-1.5 w-full min-w-0 text-center">
           <div
             className="truncate text-sm font-semibold leading-tight text-[var(--foreground)]"
-            title={node.name}
+            title={tileHoverTitle}
           >
             {node.name}
           </div>
           <div
             className="truncate text-xs leading-tight text-[var(--muted)]"
-            title={node.titleName}
+            title={tileHoverTitle}
           >
             {node.titleName}
           </div>
