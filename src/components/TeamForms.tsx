@@ -13,40 +13,9 @@ import type { ActionState, JobTitle, PersonWithTitle } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { CopyLink } from "./CopyLink";
 import { EmailAutocomplete } from "./EmailAutocomplete";
+import { TitleAutocomplete } from "./TitleAutocomplete";
 
 const initial: ActionState = {};
-
-function TitleSelect({
-  titles,
-  defaultValue,
-  updaterOnly = false,
-}: {
-  titles: JobTitle[];
-  defaultValue?: string;
-  updaterOnly?: boolean;
-}) {
-  const options = updaterOnly
-    ? titles.filter((title) => title.canUpdateSubtree)
-    : titles;
-
-  return (
-    <select
-      name="jobTitleId"
-      required
-      defaultValue={defaultValue ?? ""}
-      className="rounded-md border border-[var(--line)] px-3 py-2"
-    >
-      <option value="" disabled>
-        Select a job title
-      </option>
-      {options.map((title) => (
-        <option key={title.id} value={title.id}>
-          {title.name}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 function Result({
   state,
@@ -86,7 +55,7 @@ export function InviteRootForm({ titles }: { titles: JobTitle[] }) {
       <input name="name" required placeholder="Name" className="rounded-md border border-[var(--line)] px-3 py-2" />
       <input name="email" type="email" required placeholder="Email" className="rounded-md border border-[var(--line)] px-3 py-2" />
       <p className="text-sm text-[var(--muted)]">Email must be on the admin-approved list and unused on the chart.</p>
-      <TitleSelect titles={titles} updaterOnly />
+      <TitleAutocomplete titles={titles} updaterOnly />
       <label className="text-sm">
         Picture (optional)
         <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" />
@@ -234,7 +203,7 @@ export function AddReportForm({
       <input name="name" required placeholder="Name" className="rounded-md border border-[var(--line)] px-3 py-2" />
       <EmailAutocomplete />
       <p className="text-sm text-[var(--muted)]">Email must be on the admin-approved list and unused on the chart.</p>
-      <TitleSelect titles={titles} />
+      <TitleAutocomplete titles={titles} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="allowSignIn" defaultChecked />
         Allow this person to sign in
@@ -276,14 +245,14 @@ export function ReportTitleSelect({
   return (
     <form action={action} className="flex flex-col items-start gap-1">
       <input type="hidden" name="personId" value={personId} />
-      <select
-        name="jobTitleId"
-        value={selected}
+      <TitleAutocomplete
+        titles={titles}
+        updaterOnly={updaterOnly}
+        defaultTitleId={selected}
+        compact
         disabled={pending || options.length === 0}
-        aria-label="Job title"
-        className="max-w-full rounded-md border border-[var(--line)] px-2 py-1 text-sm"
-        onChange={(event) => {
-          const nextTitleId = event.target.value;
+        onSelect={(nextTitleId) => {
+          if (nextTitleId === selected) return;
           setDraft(nextTitleId);
           const formData = new FormData();
           formData.set("personId", personId);
@@ -292,13 +261,7 @@ export function ReportTitleSelect({
             action(formData);
           });
         }}
-      >
-        {options.map((title) => (
-          <option key={title.id} value={title.id}>
-            {title.name}
-          </option>
-        ))}
-      </select>
+      />
       {state.error ? <p className="text-sm text-[var(--danger)]">{state.error}</p> : null}
       {state.message ? <p className="text-sm text-[var(--accent)]">{state.message}</p> : null}
     </form>
