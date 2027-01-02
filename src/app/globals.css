@@ -12,6 +12,8 @@
   --level-2: #e4ebf3;
   --danger: #9b2c2c;
   --danger-soft: #fdecec;
+  --unsaved: #b45309;
+  --unsaved-hover: #92400e;
 }
 
 @theme inline {

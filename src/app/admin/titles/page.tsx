@@ -1,28 +1,10 @@
-import { deleteTitleAction, updateTitleAction } from "@/app/actions";
 import { AddTitleForm } from "@/components/AddTitleForm";
 import { AppHeader } from "@/components/AppHeader";
 import { Pagination } from "@/components/Pagination";
+import { TitleRow } from "@/components/TitleRow";
 import { requireAdmin } from "@/lib/guards";
 import { countJobTitles, listJobTitlesPage } from "@/lib/org";
 import { parsePage, parseQuery } from "@/lib/paging";
-
-function FilterFields({
-  q,
-  status,
-  page,
-}: {
-  q: string;
-  status: string;
-  page: number;
-}) {
-  return (
-    <>
-      <input type="hidden" name="q" value={q} />
-      <input type="hidden" name="status" value={status} />
-      <input type="hidden" name="page" value={String(page)} />
-    </>
-  );
-}
 
 export default async function TitlesPage({
   searchParams,
@@ -95,56 +77,15 @@ export default async function TitlesPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {titles.rows.map((title) => {
-                    const formId = `title-${title.id}`;
-                    return (
-                      <tr key={title.id} className="border-b border-[var(--line)] align-middle">
-                        <td className="py-2 pr-3">
-                          <form id={formId} action={updateTitleAction}>
-                            <input type="hidden" name="id" value={title.id} />
-                            <FilterFields q={q} status={status} page={titles.page} />
-                            <input
-                              name="name"
-                              required
-                              defaultValue={title.name}
-                              aria-label="Job title"
-                              className="w-full min-w-0 rounded-md border border-[var(--line)] px-2 py-1.5"
-                            />
-                          </form>
-                        </td>
-                        <td className="py-2 pr-3">
-                          <input
-                            form={formId}
-                            type="checkbox"
-                            name="canUpdateSubtree"
-                            defaultChecked={title.canUpdateSubtree}
-                            aria-label={`Can update subtree for ${title.name}`}
-                          />
-                        </td>
-                        <td className="py-2">
-                          <div className="flex items-center gap-2 whitespace-nowrap">
-                            <button
-                              form={formId}
-                              type="submit"
-                              className="rounded-md bg-[var(--accent)] px-3 py-1 text-sm text-white hover:bg-[var(--accent-hover)]"
-                            >
-                              Save
-                            </button>
-                            <form action={deleteTitleAction}>
-                              <input type="hidden" name="id" value={title.id} />
-                              <FilterFields q={q} status={status} page={titles.page} />
-                              <button
-                                type="submit"
-                                className="rounded-md border border-[var(--danger)] px-3 py-1 text-sm text-[var(--danger)]"
-                              >
-                                Delete
-                              </button>
-                            </form>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {titles.rows.map((title) => (
+                    <TitleRow
+                      key={`${title.id}-${title.name}-${title.canUpdateSubtree}`}
+                      title={title}
+                      q={q}
+                      status={status}
+                      page={titles.page}
+                    />
+                  ))}
                 </tbody>
               </table>
             </div>
