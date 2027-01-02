@@ -221,7 +221,12 @@ function ChartCard({
           >
             {node.name}
           </div>
-          <div className="text-xs leading-tight text-[var(--muted)]">{node.titleName}</div>
+          <div
+            className="truncate text-xs leading-tight text-[var(--muted)]"
+            title={node.titleName}
+          >
+            {node.titleName}
+          </div>
         </div>
       </div>
     </div>
